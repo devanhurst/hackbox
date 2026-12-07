@@ -17,7 +17,11 @@
     "api",
     "client",
     "admin",
-    "docs"
+    "docs",
+    "sdk/host",
+    "sdk/react",
+    "sdk/vue",
+    "sdk/svelte"
   ],
   "main": "index.js",
   "scripts": {
@@ -28,7 +32,8 @@
     "lint:fix": "oxlint --fix",
     "fmt": "oxfmt",
     "fmt:check": "oxfmt --check",
-    "prepare": "husky"
+    "prepare": "husky",
+    "sdk:build": "npm -w @hackbox/host run build && npm -w @hackbox/react -w @hackbox/vue -w @hackbox/svelte run build"
   },
   "devDependencies": {
     "@biomejs/biome": "2.5.0",

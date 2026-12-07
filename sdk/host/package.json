@@ -1,0 +1,46 @@
+{
+  "name": "@hackbox/host",
+  "version": "0.1.0",
+  "description": "Build Hackbox hosts in JavaScript: rooms, players, screens and rounds.",
+  "keywords": [
+    "hackbox",
+    "jackbox",
+    "multiplayer",
+    "party-game",
+    "websocket"
+  ],
+  "homepage": "https://hackbox.ca/docs",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/devanhurst/hackbox.git",
+    "directory": "sdk/host"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./testing": {
+      "types": "./dist/testing/index.d.ts",
+      "default": "./dist/testing/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "type-check": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "devDependencies": {
+    "typescript": "~6.0.3",
+    "vitest": "^4.1.9"
+  }
+}

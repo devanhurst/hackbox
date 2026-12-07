@@ -1,0 +1,51 @@
+{
+  "name": "@hackbox/svelte",
+  "version": "0.1.0",
+  "description": "Svelte bindings for @hackbox/host.",
+  "keywords": [
+    "hackbox",
+    "jackbox",
+    "multiplayer",
+    "party-game",
+    "svelte",
+    "sveltekit",
+    "websocket"
+  ],
+  "homepage": "https://hackbox.ca/docs",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/devanhurst/hackbox.git",
+    "directory": "sdk/svelte"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "type-check": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@hackbox/host": "^0.1.0"
+  },
+  "devDependencies": {
+    "svelte": "^5.56.3",
+    "typescript": "~6.0.3",
+    "vitest": "^4.1.9"
+  },
+  "peerDependencies": {
+    "svelte": "^4.0.0 || ^5.0.0"
+  }
+}
