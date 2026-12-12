@@ -206,6 +206,15 @@ npm.
   first). The adapters' `tsconfig.json` `paths` and `vitest.config.ts`
   aliases point `@hackbox/host` at the core's `src/`, so type-check and tests
   don't need a build.
+- **Consumers in this repo:** the docs playground (`docs/components/DeviceConnection.vue`)
+  is built on `@hackbox/host` + `@hackbox/vue`, through their built `dist/`
+  like a real npm consumer; the docs `dev` and `build` scripts run
+  `build:sdk` first. User docs live in `docs/content/5.javascript-sdk/`, so
+  keep them in step with the API.
+- **Releasing:** all four packages share one version. `npm run sdk:version --
+  <v>` bumps them (and the adapters' `@hackbox/host` range); merge, then push
+  a `sdk-v<v>` tag on `main`, and `.github/workflows/release-sdk.yml`
+  publishes to npm with provenance. Details in `sdk/README.md`.
 
 ### Database (`db/`) — Cloudflare D1
 
@@ -290,7 +299,7 @@ other by swapping the worker segment of their own hostname:
 - **client** → api and relay (`client/src/config/index.ts`). A client opened
   from a deployment URL (an 8-hex id instead of the branch) has no sibling and
   uses `hackbox.ca`.
-- **docs** → api and relay, for the live demo
+- **docs** → api, relay and client, for the live demo
   (`docs/components/DeviceConnection.vue`), with the same deployment-URL
   fallback to `hackbox.ca`.
 - **api** and **admin** → relay. A Preview's service bindings always reach the

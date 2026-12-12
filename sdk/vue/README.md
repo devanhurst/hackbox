@@ -1,6 +1,6 @@
 # @hackbox/vue
 
-Vue 3 bindings for [`@hackbox/host`](../host). Safe with server rendering
+Vue 3 bindings for [`@hackbox/host`](https://www.npmjs.com/package/@hackbox/host). Safe with server rendering
 (Nuxt, Vite SSR): rooms are only created in `onMounted`, so server renders see
 an idle room with no players.
 
@@ -52,3 +52,5 @@ getter makes it follow the room as it changes. Keep rooms in `shallowRef`,
 not `ref`. Rooms opt out of Vue's deep reactivity, and a deep `ref` would get
 their type wrong. In Nuxt, provide the room from a layout or `app.vue` so it
 survives route changes.
+
+Full documentation: <https://hackbox.ca/docs/javascript-sdk/frameworks>.

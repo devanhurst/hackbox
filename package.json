@@ -33,7 +33,8 @@
     "fmt": "oxfmt",
     "fmt:check": "oxfmt --check",
     "prepare": "husky",
-    "sdk:build": "npm -w @hackbox/host run build && npm -w @hackbox/react -w @hackbox/vue -w @hackbox/svelte run build"
+    "sdk:build": "npm -w @hackbox/host run build && npm -w @hackbox/react -w @hackbox/vue -w @hackbox/svelte run build",
+    "sdk:version": "node scripts/sdk-version.mjs"
   },
   "devDependencies": {
     "@biomejs/biome": "2.5.0",

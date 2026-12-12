@@ -1,6 +1,6 @@
 # @hackbox/react
 
-React bindings for [`@hackbox/host`](../host). Works with React 18 and 19, in
+React bindings for [`@hackbox/host`](https://www.npmjs.com/package/@hackbox/host). Works with React 18 and 19, in
 StrictMode, and with server rendering (Next.js, Remix / React Router, Vite
 SSR). Server renders and the first client render see an idle room with no
 players.
@@ -44,3 +44,5 @@ function Lobby() {
 Each hook uses the provider's room unless you pass one. Put the room high in
 the tree, e.g. in a layout, so it survives route changes. In the Next.js App
 Router, use these hooks in client components.
+
+Full documentation: <https://hackbox.ca/docs/javascript-sdk/frameworks>.

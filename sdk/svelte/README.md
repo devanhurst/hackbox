@@ -1,6 +1,6 @@
 # @hackbox/svelte
 
-Svelte bindings for [`@hackbox/host`](../host), for Svelte 4 and 5 and
+Svelte bindings for [`@hackbox/host`](https://www.npmjs.com/package/@hackbox/host), for Svelte 4 and 5 and
 SvelteKit. A room's `status`, `players` and `error` already follow the Svelte
 store contract, so `$players` works on them directly. This package adds room
 creation tied to a component's lifetime, context, and stores that follow a
@@ -51,3 +51,5 @@ In Svelte 5 runes mode, read any of these stores with
 | `statusStore(room)` / `playersStore(room)` / `errorStore(room)` | Stores that follow a room, or a store of one, falling back to idle / empty / `null`. |
 | `onHackboxEvent(room, event, handler)` | Subscribe until the component is destroyed. |
 | `subscribeHackboxEvent(room, event, handler)` | The same, but returns the unsubscribe function, e.g. to return from `$effect`. |
+
+Full documentation: <https://hackbox.ca/docs/javascript-sdk/frameworks>.

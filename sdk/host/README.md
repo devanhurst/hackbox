@@ -13,8 +13,8 @@ game.
 - **Testing**: an in-memory `FakeRelay` with simulated players.
 
 It has no dependencies and runs in browsers, Node 22+, Bun and Deno. For
-React, Vue and Svelte, see [`@hackbox/react`](../react), [`@hackbox/vue`](../vue)
-and [`@hackbox/svelte`](../svelte).
+React, Vue and Svelte, see [`@hackbox/react`](https://www.npmjs.com/package/@hackbox/react), [`@hackbox/vue`](https://www.npmjs.com/package/@hackbox/vue)
+and [`@hackbox/svelte`](https://www.npmjs.com/package/@hackbox/svelte). Full documentation: <https://hackbox.ca/docs/javascript-sdk/getting-started>.
 
 ## Quick start
 
