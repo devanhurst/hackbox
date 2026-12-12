@@ -1,26 +1,34 @@
 name: Release SDK
 
 # Publishes the JavaScript SDK (@hackbox/host, @hackbox/react, @hackbox/vue,
-# @hackbox/svelte) to npm. The four packages always release together, at one
-# version.
+# @hackbox/svelte) to npm on every merge to main that changes what the
+# packages ship. The four packages always release together, at one version.
 #
-# To release:
-#   1. `npm run sdk:version -- <version>` on a branch, then merge it to main.
-#   2. Tag the merge commit and push the tag: `git tag sdk-v<version> && git push origin sdk-v<version>`.
+# The version is worked out here (scripts/sdk-release-version.mjs): the next
+# patch after the newest version on npm, unless the repo's version is higher.
+# So releases need no manual step. For a minor, major or prerelease, run
+# `npm run sdk:version -- <version>` in the PR. The version isn't committed
+# back to main; each release is tagged `sdk-v<version>` instead.
 #
 # Run it by hand ("Run workflow") for a dry run: it runs every check and
-# `npm publish --dry-run` without publishing.
+# `npm publish --dry-run` without publishing. Untick "dry run" to publish the
+# current main, e.g. to retry a failed release.
 #
 # Auth: npm trusted publishing (OIDC), configured for each package on
-# npmjs.com. No npm token or repository secret is used. A package must exist
-# before it can trust this workflow, so each package's first version is
-# published by hand (see sdk/README.md). Packages are published with
-# provenance, and a version that's already on npm is skipped, so a failed
-# release can be re-run.
+# npmjs.com. No npm token or repository secret is used. Packages are published
+# with provenance.
 
 on:
   push:
-    tags: ["sdk-v*"]
+    branches: [main]
+    # What the packages ship. Tests, test config and sdk/README.md (not in any
+    # package) don't trigger a release.
+    paths:
+      - "sdk/*/src/**"
+      - "sdk/*/package.json"
+      - "sdk/*/README.md"
+      - "sdk/*/tsconfig.build.json"
+      - "sdk/tsconfig.base.json"
   workflow_dispatch:
     inputs:
       dry_run:
@@ -29,9 +37,11 @@ on:
         default: true
 
 permissions:
-  contents: read
+  contents: write # push the sdk-v<version> tag
   id-token: write # npm provenance and trusted publishing
 
+# One release at a time, in merge order: each works out its version from what
+# the previous one published.
 concurrency:
   group: release-sdk
   cancel-in-progress: false
@@ -43,8 +53,6 @@ jobs:
       DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 26
@@ -57,28 +65,24 @@ jobs:
       - name: Check versions
         run: |
           version=$(node -p "require('./sdk/host/package.json').version")
-          echo "SDK version: $version"
           for pkg in react vue svelte; do
             node -e "
               const p = require('./sdk/$pkg/package.json');
-              if (p.version !== '$version') throw new Error(p.name + ' is ' + p.version + ', expected $version');
-              if (p.dependencies['@hackbox/host'] !== '^$version') throw new Error(p.name + ' depends on @hackbox/host ' + p.dependencies['@hackbox/host'] + ', expected ^$version');
+              if (p.version !== '$version') throw new Error(p.name + ' is ' + p.version + ', expected $version. Run npm run sdk:version.');
+              if (p.dependencies['@hackbox/host'] !== '^$version') throw new Error(p.name + ' depends on @hackbox/host ' + p.dependencies['@hackbox/host'] + ', expected ^$version. Run npm run sdk:version.');
             "
           done
-          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
-            if [ "$GITHUB_REF_NAME" != "sdk-v$version" ]; then
-              echo "::error::Tag $GITHUB_REF_NAME doesn't match the package version $version (expected sdk-v$version)."
-              exit 1
-            fi
-            git fetch origin main
-            if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
-              echo "::error::$GITHUB_REF_NAME isn't on main. Tag a commit that has been merged."
-              exit 1
-            fi
-          fi
 
       - run: npm -w @hackbox/host -w @hackbox/react -w @hackbox/vue -w @hackbox/svelte run type-check
       - run: npm -w @hackbox/host -w @hackbox/react -w @hackbox/vue -w @hackbox/svelte test
+
+      - name: Set the release version
+        run: |
+          version=$(node scripts/sdk-release-version.mjs)
+          echo "Releasing $version"
+          node scripts/sdk-version.mjs "$version" --no-lockfile
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
       - run: npm run sdk:build
 
       # The core first: the adapters depend on it.
@@ -100,3 +104,14 @@ jobs:
               npm publish -w "$name" --tag "$tag"
             fi
           done
+
+      - name: Tag the release
+        if: env.DRY_RUN != 'true'
+        run: |
+          if git ls-remote --exit-code --tags origin "refs/tags/sdk-v$VERSION" >/dev/null; then
+            echo "sdk-v$VERSION already exists."
+          else
+            git tag "sdk-v$VERSION" "$GITHUB_SHA"
+            git push origin "sdk-v$VERSION"
+          fi
+          echo "Published $VERSION: https://www.npmjs.com/package/@hackbox/host/v/$VERSION" >> "$GITHUB_STEP_SUMMARY"

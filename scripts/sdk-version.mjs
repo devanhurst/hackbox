@@ -3,13 +3,21 @@
 // @hackbox/host, then refresh the lockfile. The SDK packages always release
 // together at the same version (see .github/workflows/release-sdk.yml).
 //
+// You only need this for a minor, major or prerelease: every merge to main
+// that changes the SDK publishes the next patch on its own.
+//
 //   npm run sdk:version -- 0.2.0
+//
+// The release workflow also runs it with --no-lockfile, to stamp the computed
+// version onto the packages before publishing.
 
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 
 const PACKAGES = ["host", "react", "vue", "svelte"];
-const version = process.argv[2];
+const args = process.argv.slice(2);
+const updateLockfile = !args.includes("--no-lockfile");
+const version = args.find((a) => !a.startsWith("--"));
 
 if (!version || !/^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/.test(version)) {
   console.error("Usage: npm run sdk:version -- <version>   (e.g. 0.2.0 or 0.2.0-beta.1)");
@@ -25,13 +33,11 @@ for (const name of PACKAGES) {
   console.log(`@hackbox/${name} -> ${version}`);
 }
 
-execFileSync(
-  "npm",
-  ["install", "--package-lock-only", "--ignore-scripts", "--no-audit", "--no-fund"],
-  {
-    stdio: "inherit",
-  },
-);
-
-console.log(`\nNext: commit, merge to main, then tag the merge commit:
-  git tag sdk-v${version} && git push origin sdk-v${version}`);
+if (updateLockfile) {
+  execFileSync(
+    "npm",
+    ["install", "--package-lock-only", "--ignore-scripts", "--no-audit", "--no-fund"],
+    { stdio: "inherit" },
+  );
+  console.log("\nNext: commit and merge to main. The release workflow publishes it.");
+}
