@@ -105,6 +105,16 @@ jobs:
             fi
           done
 
+      # npm's debug log has the detail its one-line errors leave out (for
+      # trusted publishing, which step of the OIDC exchange failed). Action
+      # logs are public, so anything shaped like a token is masked first.
+      - name: Show npm's debug log
+        if: failure()
+        run: |
+          cat ~/.npm/_logs/*-debug-*.log 2>/dev/null \
+            | sed -E 's/eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*/[jwt]/g; s/npm_[A-Za-z0-9]{20,}/[token]/g' \
+            || echo "No npm debug log."
+
       - name: Tag the release
         if: env.DRY_RUN != 'true'
         run: |
