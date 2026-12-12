@@ -26,17 +26,32 @@ need a build.
 
 ## Releasing
 
-Releases are automatic. Every merge to `main` that changes what the packages
-ship (`src/`, `package.json`, a package README or the build config) runs
-`.github/workflows/release-sdk.yml`, which type-checks, tests, builds and
-publishes all four packages at one new version, with provenance, then tags the
-commit `sdk-v<version>`. Changes to tests alone don't release.
+Every merge to `main` that changes what the packages ship (`src/`,
+`package.json`, a package README or the build config) runs
+`.github/workflows/release-sdk.yml`. It type-checks, tests and builds, then
+**stages** all four packages at one new version with `npm stage publish`, and
+tags the commit `sdk-v<version>`. Changes to tests alone don't release.
+
+**Approving a release.** A staged version isn't public until a maintainer
+approves it, with 2FA. That's the point: the workflow can upload a release,
+but only a person can ship it. The run's summary lists what's waiting.
+Approve each package on npmjs.com (its staged versions), or from a terminal:
+
+```bash
+npm stage list @hackbox/host
+npm stage approve <stage-id>
+```
+
+Approve `@hackbox/host` first, then the adapters, which depend on it. To drop
+a staged release instead, `npm stage reject <stage-id>` each package; its
+version number stays used.
 
 **Versions.** By default each release is the next patch after the newest
-version on npm (`scripts/sdk-release-version.mjs`). The version in the repo's
-`package.json` files is a floor, not the current release: CI stamps the new
-version onto the packages at publish time and doesn't commit it back, so check
-npm or the `sdk-v*` tags for what's out.
+version released or staged so far (`scripts/sdk-release-version.mjs` reads
+npm and the `sdk-v*` tags, since a staged version isn't visible on npm yet).
+The version in the repo's `package.json` files is a floor, not the current
+release: CI stamps the new version onto the packages and doesn't commit it
+back, so check npm or the `sdk-v*` tags for what's out.
 
 For anything other than a patch, set the version in your PR:
 
@@ -46,22 +61,22 @@ npm run sdk:version -- 0.2.0
 
 That sets every package's version, points the adapters at the matching
 `@hackbox/host`, and refreshes the lockfile (use npm 11, as in CI). Once
-merged, `0.2.0` is published, and later merges continue from `0.2.1`.
+merged, `0.2.0` is staged, and later merges continue from `0.2.1`.
 
-A prerelease (`0.2.0-beta.1`) publishes to the `next` dist-tag. Merges after
-it publish nothing new until the version changes again (another beta, or the
+A prerelease (`0.2.0-beta.1`) is staged for the `next` dist-tag. Merges after
+it stage nothing new until the version changes again (another beta, or the
 release), because a prerelease is never auto-bumped.
 
-**Re-running.** A version that's already on npm is skipped. If a release fails
-part-way, run the workflow by hand ("Run workflow", untick "dry run"): it
-publishes the current `main` as one new version for all four packages. With
-"dry run" ticked it checks and packs without publishing.
+**Re-running.** "Run workflow" with "dry run" ticked checks and packs
+without staging; unticked, it stages the current `main`. If a run fails
+part-way, reject whatever it staged before running it again: a version can't
+be staged twice.
 
-**Auth.** The workflow publishes through npm
+**Auth.** The workflow uses npm
 [trusted publishing](https://docs.npmjs.com/trusted-publishers) (GitHub's OIDC
 identity), set up on npmjs.com for each package: repository
-`devanhurst/hackbox`, workflow `release-sdk.yml`. No npm token is needed, and
-none should be created: a token that bypasses 2FA is the risk trusted
-publishing exists to remove. A new package added to the SDK would need its
-first version published by hand (`npm publish -w <name> --provenance=false`)
-before npm lets it trust the workflow.
+`devanhurst/hackbox`, workflow `release-sdk.yml`. Its **Allowed actions**
+should stay at staging only, with "Allow npm publish" unticked. No npm token
+is needed, and none should be created. A new package added to the SDK would
+need its first version published by hand (`npm publish -w <name>
+--provenance=false`) before npm lets it trust the workflow.
