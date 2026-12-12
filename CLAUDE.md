@@ -214,7 +214,9 @@ npm.
 - **Releasing:** all four packages share one version. `npm run sdk:version --
   <v>` bumps them (and the adapters' `@hackbox/host` range); merge, then push
   a `sdk-v<v>` tag on `main`, and `.github/workflows/release-sdk.yml`
-  publishes to npm with provenance. Details in `sdk/README.md`.
+  publishes to npm with provenance via **trusted publishing** (OIDC, no npm
+  token or secret). A package's very first version must be published by hand
+  before npm can trust the workflow. Details in `sdk/README.md`.
 
 ### Database (`db/`) — Cloudflare D1
 

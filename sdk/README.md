@@ -44,14 +44,25 @@ that's already on npm is skipped, so a failed release can be re-run.
 Prereleases (`1.2.0-beta.1`) publish to the `next` dist-tag. Run the workflow
 by hand ("Run workflow") for a dry run.
 
-**npm setup, once:**
+**First release (once).** npm can only trust a workflow for a package that
+already exists, so the very first version of each package is published by
+hand, from an up-to-date checkout of `main`, by an owner of the `hackbox`
+organization on npmjs.com:
 
-- The `@hackbox` scope belongs to the `hackbox` organization on npmjs.com.
-- For the first release, create an npm granular access token with read and
-  write access to the `hackbox` organization's packages (and "bypass 2FA"
-  enabled, so CI can publish), and save it as the `NPM_TOKEN` repository
-  secret.
-- After the first release, configure
-  [trusted publishing](https://docs.npmjs.com/trusted-publishers) for each
-  package (repository `devanhurst/hackbox`, workflow `release-sdk.yml`). Then
-  delete the `NPM_TOKEN` secret and the token.
+```bash
+npm ci
+npm run sdk:build
+npm login
+for p in host react vue svelte; do npm publish -w @hackbox/$p --provenance=false; done
+```
+
+`--provenance=false` is needed because provenance can only be generated in CI.
+Publishing `host` first matters: the adapters depend on it. npm asks for your
+2FA code as usual.
+
+Then, on npmjs.com, open each of the four packages and add a
+[trusted publisher](https://docs.npmjs.com/trusted-publishers) under
+**Settings**: GitHub Actions, repository `devanhurst/hackbox`, workflow
+`release-sdk.yml`. From then on the workflow publishes with GitHub's OIDC
+identity. No npm token is needed, and none should be created: a token that
+bypasses 2FA is the risk trusted publishing exists to remove.
