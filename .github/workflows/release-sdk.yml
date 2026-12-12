@@ -1,0 +1,104 @@
+name: Release SDK
+
+# Publishes the JavaScript SDK (@hackbox/host, @hackbox/react, @hackbox/vue,
+# @hackbox/svelte) to npm. The four packages always release together, at one
+# version.
+#
+# To release:
+#   1. `npm run sdk:version -- <version>` on a branch, then merge it to main.
+#   2. Tag the merge commit and push the tag: `git tag sdk-v<version> && git push origin sdk-v<version>`.
+#
+# Run it by hand ("Run workflow") for a dry run: it runs every check and
+# `npm publish --dry-run` without publishing.
+#
+# Auth: npm trusted publishing (OIDC) when it's configured for each package on
+# npmjs.com (no secret needed), otherwise an `NPM_TOKEN` repository secret.
+# A package must exist before trusted publishing can be set up for it, so the
+# first release needs NPM_TOKEN. Packages are published with provenance either
+# way, and a version that's already on npm is skipped, so a failed release can
+# be re-run.
+
+on:
+  push:
+    tags: ["sdk-v*"]
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Dry run (check and pack, publish nothing)"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  id-token: write # npm provenance and trusted publishing
+
+concurrency:
+  group: release-sdk
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+          registry-url: https://registry.npmjs.org
+      - run: npm ci
+        env:
+          HUSKY: "0"
+
+      - name: Check versions
+        run: |
+          version=$(node -p "require('./sdk/host/package.json').version")
+          echo "SDK version: $version"
+          for pkg in react vue svelte; do
+            node -e "
+              const p = require('./sdk/$pkg/package.json');
+              if (p.version !== '$version') throw new Error(p.name + ' is ' + p.version + ', expected $version');
+              if (p.dependencies['@hackbox/host'] !== '^$version') throw new Error(p.name + ' depends on @hackbox/host ' + p.dependencies['@hackbox/host'] + ', expected ^$version');
+            "
+          done
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            if [ "$GITHUB_REF_NAME" != "sdk-v$version" ]; then
+              echo "::error::Tag $GITHUB_REF_NAME doesn't match the package version $version (expected sdk-v$version)."
+              exit 1
+            fi
+            git fetch origin main
+            if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+              echo "::error::$GITHUB_REF_NAME isn't on main. Tag a commit that has been merged."
+              exit 1
+            fi
+          fi
+
+      - run: npm -w @hackbox/host -w @hackbox/react -w @hackbox/vue -w @hackbox/svelte run type-check
+      - run: npm -w @hackbox/host -w @hackbox/react -w @hackbox/vue -w @hackbox/svelte test
+      - run: npm run sdk:build
+
+      # The core first: the adapters depend on it.
+      - name: Publish
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          for pkg in host react vue svelte; do
+            name=$(node -p "require('./sdk/$pkg/package.json').name")
+            version=$(node -p "require('./sdk/$pkg/package.json').version")
+            if npm view "$name@$version" version >/dev/null 2>&1; then
+              echo "$name@$version is already on npm; skipping."
+              continue
+            fi
+            # Prereleases (1.2.0-beta.1) go to the "next" dist-tag, not "latest".
+            tag=latest
+            case "$version" in *-*) tag=next ;; esac
+            if [ "$DRY_RUN" = "true" ]; then
+              npm publish -w "$name" --tag "$tag" --dry-run
+            else
+              npm publish -w "$name" --tag "$tag"
+            fi
+          done
