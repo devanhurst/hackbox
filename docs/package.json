@@ -3,13 +3,16 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "dev": "PORT=9002 nuxt dev",
-    "build": "rm -rf .output .wrangler dist && nuxt generate",
+    "dev": "npm run build:sdk && PORT=9002 nuxt dev",
+    "build": "npm run build:sdk && rm -rf .output .wrangler dist && nuxt generate",
     "preview": "npm run build && wrangler dev",
     "deploy": "wrangler deploy",
-    "postinstall": "nuxt prepare"
+    "postinstall": "nuxt prepare",
+    "build:sdk": "npm -w @hackbox/host -w @hackbox/vue run build"
   },
   "dependencies": {
+    "@hackbox/host": "^0.1.0",
+    "@hackbox/vue": "^0.1.0",
     "@nuxt/content": "^3.14.0",
     "@nuxt/ui": "^4.9.0",
     "@nuxtjs/tailwindcss": "^6.14.0",
@@ -18,7 +21,6 @@
     "json-editor-vue": "^0.18.1",
     "marked": "^18.0.5",
     "nuxt": "^4.4.8",
-    "partysocket": "^1.2.0",
     "vue": "^3.5.38"
   },
   "devDependencies": {

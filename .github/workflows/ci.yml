@@ -80,3 +80,21 @@ jobs:
           HUSKY: "0"
       - run: npm -w hackbox-admin run type-check
       - run: npm -w hackbox-admin test
+
+  # The JavaScript SDK (@hackbox/host + the React/Vue/Svelte adapters). The
+  # adapters type-check and test against the core's source; the build step
+  # checks that the published output compiles in dependency order.
+  sdk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+        env:
+          HUSKY: "0"
+      - run: npm -w @hackbox/host -w @hackbox/react -w @hackbox/vue -w @hackbox/svelte run type-check
+      - run: npm -w @hackbox/host -w @hackbox/react -w @hackbox/vue -w @hackbox/svelte test
+      - run: npm run sdk:build

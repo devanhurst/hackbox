@@ -1,0 +1,57 @@
+{
+  "name": "@hackbox/vue",
+  "version": "0.1.0",
+  "description": "Vue bindings for @hackbox/host.",
+  "keywords": [
+    "hackbox",
+    "jackbox",
+    "multiplayer",
+    "nuxt",
+    "party-game",
+    "vue",
+    "websocket"
+  ],
+  "homepage": "https://hackbox.ca/docs",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/devanhurst/hackbox.git",
+    "directory": "sdk/vue"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "type-check": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@hackbox/host": "^0.1.0"
+  },
+  "devDependencies": {
+    "@vue/test-utils": "^2.4.11",
+    "jsdom": "^29.1.1",
+    "typescript": "~6.0.3",
+    "vitest": "^4.1.9",
+    "vue": "^3.5.38"
+  },
+  "peerDependencies": {
+    "vue": "^3.3.0"
+  }
+}

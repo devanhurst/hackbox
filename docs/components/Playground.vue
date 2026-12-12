@@ -3,7 +3,6 @@ import JsonEditorVue from "json-editor-vue";
 import { Mode } from "vanilla-jsoneditor";
 
 const deviceConnection = ref<any>(null);
-const roomCode = ref<string | null>(null);
 
 const samples: { name: string; payload: any }[] = [
   {
@@ -310,7 +309,7 @@ watch(json, (newValue) => {
 
 <template>
   <div class="flex flex-col gap-6">
-    <DeviceConnection ref="deviceConnection" :room-code="roomCode" />
+    <DeviceConnection ref="deviceConnection" />
 
     <div class="flex flex-col gap-2">
       <span class="text-sm text-muted">Start from a sample:</span>
