@@ -211,12 +211,14 @@ npm.
   like a real npm consumer; the docs `dev` and `build` scripts run
   `build:sdk` first. User docs live in `docs/content/5.javascript-sdk/`, so
   keep them in step with the API.
-- **Releasing:** all four packages share one version. `npm run sdk:version --
-  <v>` bumps them (and the adapters' `@hackbox/host` range); merge, then push
-  a `sdk-v<v>` tag on `main`, and `.github/workflows/release-sdk.yml`
-  publishes to npm with provenance via **trusted publishing** (OIDC, no npm
-  token or secret). A package's very first version must be published by hand
-  before npm can trust the workflow. Details in `sdk/README.md`.
+- **Releasing is automatic:** every merge to `main` that changes what the
+  packages ship runs `.github/workflows/release-sdk.yml`, which publishes all
+  four at one new version via npm **trusted publishing** (OIDC, no token or
+  secret) and tags it `sdk-v<v>`. The version defaults to the next patch after
+  npm's newest (`scripts/sdk-release-version.mjs`) and is **not committed
+  back**, so the repo's `package.json` version is a floor. For a minor, major
+  or prerelease, run `npm run sdk:version -- <v>` in the PR. Details in
+  `sdk/README.md`.
 
 ### Database (`db/`) — Cloudflare D1
 

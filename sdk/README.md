@@ -26,43 +26,42 @@ need a build.
 
 ## Releasing
 
-The four packages always release together, at one version, from
-`.github/workflows/release-sdk.yml`.
+Releases are automatic. Every merge to `main` that changes what the packages
+ship (`src/`, `package.json`, a package README or the build config) runs
+`.github/workflows/release-sdk.yml`, which type-checks, tests, builds and
+publishes all four packages at one new version, with provenance, then tags the
+commit `sdk-v<version>`. Changes to tests alone don't release.
 
-1. On a branch, run `npm run sdk:version -- <version>`. It sets every package's
-   version, points the adapters at the matching `@hackbox/host`, and refreshes
-   the lockfile (use npm 11, as in CI). Merge the branch to `main`.
-2. Tag the merge commit and push the tag:
+**Versions.** By default each release is the next patch after the newest
+version on npm (`scripts/sdk-release-version.mjs`). The version in the repo's
+`package.json` files is a floor, not the current release: CI stamps the new
+version onto the packages at publish time and doesn't commit it back, so check
+npm or the `sdk-v*` tags for what's out.
 
-   ```bash
-   git tag sdk-v<version> && git push origin sdk-v<version>
-   ```
-
-The workflow checks that the tag matches the versions and is on `main`, runs
-the type-checks, tests and build, and publishes with provenance. A version
-that's already on npm is skipped, so a failed release can be re-run.
-Prereleases (`1.2.0-beta.1`) publish to the `next` dist-tag. Run the workflow
-by hand ("Run workflow") for a dry run.
-
-**First release (once).** npm can only trust a workflow for a package that
-already exists, so the very first version of each package is published by
-hand, from an up-to-date checkout of `main`, by an owner of the `hackbox`
-organization on npmjs.com:
+For anything other than a patch, set the version in your PR:
 
 ```bash
-npm ci
-npm run sdk:build
-npm login
-for p in host react vue svelte; do npm publish -w @hackbox/$p --provenance=false; done
+npm run sdk:version -- 0.2.0
 ```
 
-`--provenance=false` is needed because provenance can only be generated in CI.
-Publishing `host` first matters: the adapters depend on it. npm asks for your
-2FA code as usual.
+That sets every package's version, points the adapters at the matching
+`@hackbox/host`, and refreshes the lockfile (use npm 11, as in CI). Once
+merged, `0.2.0` is published, and later merges continue from `0.2.1`.
 
-Then, on npmjs.com, open each of the four packages and add a
-[trusted publisher](https://docs.npmjs.com/trusted-publishers) under
-**Settings**: GitHub Actions, repository `devanhurst/hackbox`, workflow
-`release-sdk.yml`. From then on the workflow publishes with GitHub's OIDC
-identity. No npm token is needed, and none should be created: a token that
-bypasses 2FA is the risk trusted publishing exists to remove.
+A prerelease (`0.2.0-beta.1`) publishes to the `next` dist-tag. Merges after
+it publish nothing new until the version changes again (another beta, or the
+release), because a prerelease is never auto-bumped.
+
+**Re-running.** A version that's already on npm is skipped. If a release fails
+part-way, run the workflow by hand ("Run workflow", untick "dry run"): it
+publishes the current `main` as one new version for all four packages. With
+"dry run" ticked it checks and packs without publishing.
+
+**Auth.** The workflow publishes through npm
+[trusted publishing](https://docs.npmjs.com/trusted-publishers) (GitHub's OIDC
+identity), set up on npmjs.com for each package: repository
+`devanhurst/hackbox`, workflow `release-sdk.yml`. No npm token is needed, and
+none should be created: a token that bypasses 2FA is the risk trusted
+publishing exists to remove. A new package added to the SDK would need its
+first version published by hand (`npm publish -w <name> --provenance=false`)
+before npm lets it trust the workflow.
