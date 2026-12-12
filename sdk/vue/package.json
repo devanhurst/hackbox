@@ -11,7 +11,10 @@
     "vue",
     "websocket"
   ],
-  "homepage": "https://hackbox.ca/docs",
+  "homepage": "https://hackbox.ca/docs/javascript-sdk/frameworks",
+  "bugs": {
+    "url": "https://github.com/devanhurst/hackbox/issues"
+  },
   "license": "MIT",
   "repository": {
     "type": "git",
