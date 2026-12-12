@@ -4,7 +4,7 @@
 // together at the same version (see .github/workflows/release-sdk.yml).
 //
 // You only need this for a minor, major or prerelease: every merge to main
-// that changes the SDK publishes the next patch on its own.
+// that changes the SDK stages the next patch on its own.
 //
 //   npm run sdk:version -- 0.2.0
 //
@@ -39,5 +39,7 @@ if (updateLockfile) {
     ["install", "--package-lock-only", "--ignore-scripts", "--no-audit", "--no-fund"],
     { stdio: "inherit" },
   );
-  console.log("\nNext: commit and merge to main. The release workflow publishes it.");
+  console.log(
+    "\nNext: commit and merge to main. The release workflow stages it on npm for approval.",
+  );
 }

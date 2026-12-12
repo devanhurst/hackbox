@@ -211,14 +211,15 @@ npm.
   like a real npm consumer; the docs `dev` and `build` scripts run
   `build:sdk` first. User docs live in `docs/content/5.javascript-sdk/`, so
   keep them in step with the API.
-- **Releasing is automatic:** every merge to `main` that changes what the
-  packages ship runs `.github/workflows/release-sdk.yml`, which publishes all
-  four at one new version via npm **trusted publishing** (OIDC, no token or
-  secret) and tags it `sdk-v<v>`. The version defaults to the next patch after
-  npm's newest (`scripts/sdk-release-version.mjs`) and is **not committed
-  back**, so the repo's `package.json` version is a floor. For a minor, major
-  or prerelease, run `npm run sdk:version -- <v>` in the PR. Details in
-  `sdk/README.md`.
+- **Releasing is staged:** every merge to `main` that changes what the
+  packages ship runs `.github/workflows/release-sdk.yml`, which **stages** all
+  four at one new version (`npm stage publish`, via npm **trusted publishing**:
+  OIDC, no token or secret) and tags it `sdk-v<v>`. Nothing is public until a
+  maintainer approves each package on npm with 2FA. The version defaults to
+  the next patch after the newest on npm or in the `sdk-v*` tags
+  (`scripts/sdk-release-version.mjs`) and is **not committed back**, so the
+  repo's `package.json` version is a floor. For a minor, major or prerelease,
+  run `npm run sdk:version -- <v>` in the PR. Details in `sdk/README.md`.
 
 ### Database (`db/`) — Cloudflare D1
 
