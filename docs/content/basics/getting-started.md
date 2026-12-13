@@ -6,7 +6,7 @@ description: Connect any WebSocket client to Hackbox in five short steps.
 Hackbox speaks a small JSON-over-WebSocket protocol, so **any WebSocket client in any language can host a game** — no SDK required. This guide walks the whole loop: create a room, connect as the host, listen for players, and push UI to their screens.
 
 ::: tip Unity
-Building in **Unity**? The [hackbox-unity](https://github.com/devanhurst/hackbox-unity) package wraps this protocol in a C#-friendly API. You can still skim this page to understand what it's doing under the hood.
+Building in **Unity**? The [Unity SDK](/unity-sdk/getting-started) wraps this protocol in a C#-friendly API. You can still skim this page to understand what it's doing under the hood.
 :::
 
 ::: tip JavaScript
@@ -158,4 +158,4 @@ Older versions of Hackbox used a socket.io endpoint at `app.hackbox.ca`. **That 
 
 - Create rooms at `https://hackbox.ca/api/rooms` (was `https://app.hackbox.ca/rooms`).
 - Connect to `wss://hackbox.ca/r/<roomCode>?userId=<hostId>` and exchange `{ type, payload }` envelopes instead of socket.io events.
-- **Unity hosts:** update to the latest [hackbox-unity](https://github.com/devanhurst/hackbox-unity), which handles the new transport for you.
+- **Unity hosts:** update to the latest [Unity SDK](/unity-sdk/getting-started), which handles the new transport for you.

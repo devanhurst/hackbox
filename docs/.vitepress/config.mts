@@ -22,6 +22,11 @@ const sections: { text: string; dir: string; pages: string[] }[] = [
   },
   { text: "Tutorials & Playground", dir: "tutorials", pages: ["trivia-walkthrough", "playground"] },
   {
+    text: "Unity SDK",
+    dir: "unity-sdk",
+    pages: ["getting-started", "players-and-messages", "screens", "lifecycle"],
+  },
+  {
     text: "JavaScript SDK",
     dir: "javascript-sdk",
     pages: ["getting-started", "screens-and-rounds", "frameworks", "lifecycle", "testing"],
@@ -62,12 +67,7 @@ export default defineConfig({
   },
   themeConfig: {
     nav: [
-      { text: "Docs", link: "/basics/getting-started", activeMatch: "^/(?!javascript-sdk)" },
-      {
-        text: "JavaScript SDK",
-        link: "/javascript-sdk/getting-started",
-        activeMatch: "^/javascript-sdk",
-      },
+      { text: "Docs", link: "/basics/getting-started", activeMatch: "^/(?!tutorials/playground)" },
       { text: "Playground", link: "/tutorials/playground" },
     ],
     sidebar: sections.map(({ text, dir, pages }) => ({

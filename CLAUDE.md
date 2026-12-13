@@ -210,7 +210,10 @@ npm.
   is built on `@hackbox/host` + `@hackbox/vue`, through their built `dist/`
   like a real npm consumer; the docs `dev` and `build` scripts run
   `build:sdk` first. User docs live in `docs/content/javascript-sdk/`, so
-  keep them in step with the API.
+  keep them in step with the API. The Unity SDK has its own docs in
+  `docs/content/unity-sdk/`, written against the
+  [hackbox-unity](https://github.com/devanhurst/hackbox-unity) package (a separate repo),
+  so a change to the wire protocol means checking those pages too.
 - **Releasing is staged:** every merge to `main` that changes what the
   packages ship runs `.github/workflows/release-sdk.yml`, which **stages** all
   four at one new version (`npm stage publish`, via npm **trusted publishing**:

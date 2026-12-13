@@ -12,6 +12,9 @@ hero:
       text: Get started
       link: /basics/getting-started
     - theme: alt
+      text: Unity SDK
+      link: /unity-sdk/getting-started
+    - theme: alt
       text: JavaScript SDK
       link: /javascript-sdk/getting-started
 ---
