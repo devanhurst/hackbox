@@ -6,6 +6,7 @@
     "dev": "PORT=9002 nuxt dev",
     "build": "rm -rf .output .wrangler dist && nuxt generate",
     "preview": "npm run build && wrangler dev",
+    "test": "node --test test/*.test.mjs",
     "deploy": "wrangler deploy",
     "postinstall": "nuxt prepare"
   },

@@ -21,4 +21,14 @@ Hackbox is a real-time multiplayer platform and developer SDK for building inter
   ---
   Get started
   :::
+
+  :::u-button
+  ---
+  color: neutral
+  variant: outline
+  size: xl
+  to: /games
+  ---
+  Browse games
+  :::
 ::

@@ -189,6 +189,14 @@ const state = reactive({
         <a class="host-link" href="https://hackbox.ca/docs" target="_blank" rel="noopener">
           Host a game
         </a>
+        <a
+          class="host-link host-link--secondary"
+          href="https://hackbox.ca/docs/games"
+          target="_blank"
+          rel="noopener"
+        >
+          Browse games
+        </a>
       </div>
     </section>
   </div>
@@ -343,5 +351,9 @@ button:hover:not(:disabled) {
   color: #ddd;
   font-size: 12px;
   text-decoration: none;
+}
+
+.host-link--secondary {
+  margin-top: 12px;
 }
 </style>

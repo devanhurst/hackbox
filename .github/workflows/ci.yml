@@ -36,6 +36,19 @@ jobs:
       - run: npm -w hackbox-relay run type-check
       - run: npm -w hackbox-relay test
 
+  docs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+        env:
+          HUSKY: "0"
+      - run: npm -w hackbox-docs test
+
   api:
     runs-on: ubuntu-latest
     steps:
