@@ -4,7 +4,8 @@
   "private": true,
   "scripts": {
     "dev": "npm run build:sdk && PORT=9002 nuxt dev",
-    "build": "npm run build:sdk && rm -rf .output .wrangler dist && nuxt generate",
+    "build": "bash scripts/build-debug.sh",
+    "build:nuxt": "npm run build:sdk && rm -rf .output .wrangler dist && nuxt generate",
     "preview": "npm run build && wrangler dev",
     "deploy": "wrangler deploy",
     "postinstall": "nuxt prepare",
