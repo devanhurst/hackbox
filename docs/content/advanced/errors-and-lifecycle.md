@@ -16,9 +16,9 @@ Browsers and mobile networks silently drop idle WebSocket connections — often 
 
 `ping` is a bare text frame, not a `{ type, payload }` envelope. The server answers `pong` at the edge (it doesn't even wake the room), and the round trip keeps the network path warm. If you skip keepalives, expect occasional unexplained disconnects on flaky networks.
 
-::callout{icon="i-simple-icons-unity"}
+::: tip Unity and JavaScript
 The [hackbox-unity](https://github.com/devanhurst/hackbox-unity) package and the [JavaScript SDK](/javascript-sdk/lifecycle) send keepalives and reconnect for you.
-::
+:::
 
 ## Error frames
 
@@ -46,9 +46,9 @@ A close code **≥ 4000 is terminal** — the relay doesn't want this connection
 
 A close with a code **below 4000** (e.g. `1006`) is a transient network drop, not a rejection — reconnect normally.
 
-::callout{icon="i-lucide-info"}
+::: tip
 Most of these target **players**, and Hackbox's player client handles them for you. They matter when you're writing your own client — including the host connection, which can receive `You have connected from another device.`, `This room has expired.`, and `This room has been deleted.`
-::
+:::
 
 ## Reconnecting and state replay
 

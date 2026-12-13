@@ -184,9 +184,9 @@ on "msg" (payload):
 
 Stashing `payload.message.ms` lets you award speed bonuses later — it's the milliseconds from the question appearing to the tap.
 
-::callout{icon="i-lucide-clock"}
+::: tip
 **Timed rounds?** Use the `change` event. `Choices` and other inputs emit `change` as the player edits, before they submit. Keep the latest `change.value` per player, and when your timer expires you can accept their in-progress selection even if they never tapped submit.
-::
+:::
 
 ## 3. Reveal the result
 

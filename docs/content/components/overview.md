@@ -72,7 +72,7 @@ Most components accept a `style` object that's applied directly to the component
 
 `fontFamily` accepts **any [Google Fonts](https://fonts.google.com) family name** — Hackbox loads it automatically. See [Theming & layout](/advanced/theming#fonts).
 
-::callout{icon="i-lucide-info" color="info"}
+::: info
 **Spacing between components is yours to set.** Every component defaults to
 `margin: "10px 0px"`, which is the only thing separating it from its neighbours
 — there's no layout-level gap underneath. Overriding `margin` replaces that
@@ -83,10 +83,10 @@ to tighten one side only.
 `width` measures the **visible box** (`box-sizing: border-box`), so
 `"width": "100%"` fills the player column exactly, whatever `padding` and
 `border` you add.
-::
+:::
 
-::callout{icon="i-lucide-info" color="warning"}
+::: warning
 **Deprecated — `align`.** Older payloads used an `align` key to set text/content alignment. It still works (it maps to `textAlign` + `justifyContent`), but it's deprecated — prefer the standard **`textAlign`**. This is unrelated to [`ui.main.align`](/basics/concepts#member-state), which positions a whole component within the screen and is not deprecated.
-::
+:::
 
 To avoid repeating the same `style` on every component, define it once with [Presets](/advanced/presets).

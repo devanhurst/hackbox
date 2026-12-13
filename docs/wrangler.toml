@@ -9,18 +9,15 @@ previews = {}
 # Serve the prerendered docs site at hackbox.ca/docs*. This route is more
 # specific than the client's apex catch-all (hackbox.ca), so it takes precedence
 # and serves the docs for everything under /docs. The site is built with
-# app.baseURL = "/docs/" (see nuxt.config.ts), so the generated files land under
+# base = "/docs/" (see .vitepress/config.mts), so the generated files land under
 # dist/docs/* and line up with this route.
 routes = [{ pattern = "hackbox.ca/docs*", zone_name = "hackbox.ca" }]
 
-# The build (`npm run build` == `nuxt generate`) prerenders the whole Docus site
-# to static HTML and bundles the @nuxt/content database as a client-side (WASM)
-# dump, so no D1 binding or Nitro server is needed — this is a pure static-assets
-# Worker. `nuxt generate` (not `nuxt build`) is required: it forces Nitro's static
-# preset, whereas `nuxt build` on Cloudflare auto-selects the cloudflare-module
-# SSR preset (which needs D1 for content and emits a server, not the dist/ this
-# Worker serves). Nitro writes the public output into dist/docs/ (see
-# nuxt.config.ts) so on-disk paths line up with the /docs/* URLs served here.
+# The build (`npm run build` == `vitepress build`) prerenders the whole site to
+# static HTML, so no D1 binding or server is needed — this is a pure
+# static-assets Worker. VitePress writes the output into dist/docs/ (see
+# `outDir` in .vitepress/config.mts) so on-disk paths line up with the /docs/*
+# URLs served here.
 #
 # wrangler runs [build] from the invocation directory (the repo root in Workers
 # Builds) but resolves [assets] relative to this file, so the command targets
@@ -34,7 +31,7 @@ directory = "./dist"
 # assets), so Cloudflare serves dist/ directly. The hackbox.ca/docs* route maps
 # request paths to files under dist/ (so /docs/* → dist/docs/*).
 # Every content page is prerendered to a physical .html, so direct links resolve
-# without a fallback. For genuinely missing paths, serve the Docus 404 page:
+# without a fallback. For genuinely missing paths, serve the VitePress 404 page:
 # Cloudflare walks up the directory tree from the request, finding dist/docs/404.html.
 not_found_handling = "404-page"
 

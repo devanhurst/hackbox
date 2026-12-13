@@ -90,9 +90,9 @@ const room = await createRoom({
 });
 ```
 
-::callout{icon="i-lucide-server" color="warning"}
+::: warning
 **Where your host runs.** A host holds a WebSocket open for the whole game, so run it in a browser tab or a long-running process — not in a serverless function, which would be torn down mid-game. In apps that render on the server (Next.js, Nuxt, SvelteKit), create the room from client-side code; the [framework bindings](/javascript-sdk/frameworks) do this for you.
-::
+:::
 
 ## Next
 

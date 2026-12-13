@@ -5,13 +5,13 @@ description: Connect any WebSocket client to Hackbox in five short steps.
 
 Hackbox speaks a small JSON-over-WebSocket protocol, so **any WebSocket client in any language can host a game** — no SDK required. This guide walks the whole loop: create a room, connect as the host, listen for players, and push UI to their screens.
 
-::callout{icon="i-simple-icons-unity"}
+::: tip Unity
 Building in **Unity**? The [hackbox-unity](https://github.com/devanhurst/hackbox-unity) package wraps this protocol in a C#-friendly API. You can still skim this page to understand what it's doing under the hood.
-::
+:::
 
-::callout{icon="i-simple-icons-javascript"}
+::: tip JavaScript
 Building in **JavaScript or TypeScript**? The [JavaScript SDK](/javascript-sdk/getting-started) handles rooms, reconnecting, players and rounds for you, with bindings for React, Vue and Svelte.
-::
+:::
 
 Want the bigger picture first? Read [Core concepts](/basics/concepts) for the mental model. Otherwise, dive in.
 
@@ -57,9 +57,9 @@ Every frame on the wire — in both directions — is a JSON envelope:
 
 `type` is the event name; `payload` is its data. That's the entire protocol — the rest of these docs just describe each event's payload.
 
-::callout{icon="i-lucide-heart-pulse"}
+::: tip
 **Keepalive:** send a `ping` text frame every ~25 seconds; the server replies `pong`. This keeps the connection alive through network idle timeouts. See [Errors & lifecycle](/advanced/errors-and-lifecycle#keepalive).
-::
+:::
 
 ## 3. Listen for your players
 
@@ -116,9 +116,9 @@ New players see a default "Hang tight!" screen until you push them something. Se
 }
 ```
 
-::callout{icon="i-lucide-triangle-alert" color="warning"}
+::: warning
 **Each `member.update` replaces that player's whole screen.** The `data` is merged onto a blank canvas, not onto what they're currently seeing — so always send the complete UI you want shown. This is the single most important thing to internalize; see [Core concepts](/basics/concepts#state-is-a-full-replacement).
-::
+:::
 
 You can also force every player's client to reload with `{ "type": "reload" }`.
 

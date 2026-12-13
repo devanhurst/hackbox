@@ -9,7 +9,7 @@ You don't implement any OAuth yourself. Hackbox's player client runs the entire 
 
 ## Requiring Twitch
 
-Set `twitchRequired: true` when you [create the room](/basics/getting-started#1-create-a-room):
+Set `twitchRequired: true` when you [create the room](/basics/getting-started#_1-create-a-room):
 
 ```json
 // POST https://hackbox.ca/api/rooms

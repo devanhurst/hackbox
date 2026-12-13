@@ -10,7 +10,7 @@ The framework packages wrap `@hackbox/host` so a room fits your framework's life
 - They're safe with server rendering (Next.js, Remix, Nuxt, SvelteKit): nothing connects on the server, and the server render shows an idle room with no players.
 - React StrictMode's double mount and hot reloads during development reuse the same room instead of creating a new one.
 
-::code-group
+::: code-group
 
 ```bash [React]
 npm install @hackbox/host @hackbox/react
@@ -23,14 +23,13 @@ npm install @hackbox/host @hackbox/vue
 ```bash [Svelte]
 npm install @hackbox/host @hackbox/svelte
 ```
-
-::
+:::
 
 ## Create a room and list players
 
 Create the room high in your component tree — in a layout, for example — so it survives route changes, and share it with the components below.
 
-::code-group
+::: code-group
 
 ```tsx [React]
 "use client";
@@ -116,14 +115,13 @@ const online = computed(() => [...players.value.values()].filter((p) => p.online
   {#each [...$players.values()].filter((p) => p.online) as p (p.id)}<li>{p.name}</li>{/each}
 </ul>
 ```
-
-::
+:::
 
 The room's options are read once, when it's created. Pass `resume: true` to reconnect to the same room after a page reload — see [Lifecycle & errors](/javascript-sdk/lifecycle#resuming-after-a-reload).
 
 ## Respond to room events
 
-::code-group
+::: code-group
 
 ```tsx [React]
 import { useHackboxEvent, useRoom } from "@hackbox/react";
@@ -151,8 +149,7 @@ onHackboxEvent(room, "join", (player) => {
   $room?.show(player, welcomeScreen);
 });
 ```
-
-::
+:::
 
 The listener is removed when the component unmounts. Any [room event](/javascript-sdk/lifecycle#room-events) works.
 
