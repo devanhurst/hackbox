@@ -246,8 +246,8 @@ The repo is an **npm workspaces** monorepo: one root `package-lock.json`
 installs every Worker (`npm ci` at the root). Run one workspace's script with
 `npm -w hackbox-<dir> run <script>` or from inside its directory.
 
-Lint/format are at the **repo root** (oxlint + oxfmt), enforced by a Husky +
-lint-staged pre-commit hook:
+Lint/format are at the **repo root** (oxlint + oxfmt), enforced in CI (`fmt:check`; there is no
+git hook):
 
 ```bash
 npm run lint        # oxlint --type-aware
