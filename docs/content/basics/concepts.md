@@ -59,9 +59,9 @@ Everything is optional. Anything you omit falls back to a default (dark backgrou
 
 This is the most important rule in Hackbox:
 
-::callout{icon="i-lucide-triangle-alert" color="warning"}
+::: warning
 Every `member.update` **replaces** the target player's entire state. The `data` you send is merged onto a blank default canvas — **not** onto the player's current screen.
-::
+:::
 
 In practice: if a player is looking at a question and you send a `member.update` that only contains a new `theme`, their components vanish, because the new state has no `components`. Always send the **complete** screen you want the player to see — header, theme, and components together.
 

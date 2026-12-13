@@ -86,3 +86,16 @@ jobs:
       - run: npm -w @hackbox/host -w @hackbox/react -w @hackbox/vue -w @hackbox/svelte run type-check
       - run: npm -w @hackbox/host -w @hackbox/react -w @hackbox/vue -w @hackbox/svelte test
       - run: npm run sdk:build
+
+  # The docs site (VitePress). Building it renders every page and the playground,
+  # so a broken page, bad frontmatter or a missing sidebar entry fails here.
+  docs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - run: npm -w hackbox-docs run build

@@ -2,35 +2,24 @@
   "name": "hackbox-docs",
   "version": "1.0.0",
   "private": true,
+  "type": "module",
   "scripts": {
-    "dev": "npm run build:sdk && PORT=9002 nuxt dev",
-    "build": "bash scripts/build-debug.sh",
-    "build:nuxt": "npm run build:sdk && rm -rf .output .wrangler dist && nuxt generate",
+    "dev": "npm run build:sdk && vitepress dev --port 9002",
+    "build": "npm run build:sdk && rm -rf dist && vitepress build",
     "preview": "npm run build && wrangler dev",
     "deploy": "wrangler deploy",
-    "postinstall": "nuxt prepare",
     "build:sdk": "npm -w @hackbox/host -w @hackbox/vue run build"
   },
   "dependencies": {
     "@hackbox/host": "^0.1.0",
     "@hackbox/vue": "^0.1.0",
-    "@nuxt/content": "^3.14.0",
-    "@nuxt/ui": "^4.9.0",
-    "@nuxtjs/tailwindcss": "^6.14.0",
-    "better-sqlite3": "^12.11.1",
-    "docus": "^5.12.2",
     "json-editor-vue": "^0.18.1",
-    "marked": "^18.0.5",
-    "nuxt": "^4.4.8",
+    "vanilla-jsoneditor": "^3.11.0",
+    "vitepress": "^1.6.4",
     "vue": "^3.5.38"
   },
   "devDependencies": {
-    "@iconify-json/heroicons": "^1.2.3",
-    "@iconify-json/lucide": "^1.2.114",
     "typescript": "^6.0.3",
     "wrangler": "^4.162.0"
-  },
-  "overrides": {
-    "esbuild": "^0.28.1"
   }
 }

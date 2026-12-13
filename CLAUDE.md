@@ -28,7 +28,7 @@ and (for the live path) no managed database.
 | `admin/` | `hackbox-admin` | A Nuxt 3 admin dashboard (Access-protected) reading room/member history from D1 + live presence from the relay. |
 | `db/` | — | The Cloudflare **D1** schema (`schema.sql`) — permanent room/member history. |
 | `sdk/` | — | The public **JavaScript SDK** for hosts: `@hackbox/host` (core) + `@hackbox/react`, `@hackbox/vue`, `@hackbox/svelte` adapters. npm packages, not Workers. |
-| `docs/` | — | The public docs site (Nuxt Content, hackbox.ca/docs). Source under `docs/content/`. |
+| `docs/` | — | The public docs site (VitePress, hackbox.ca/docs). Pages under `docs/content/`; the sidebar is listed in `docs/.vitepress/config.mts`. |
 
 ### Routing — apex path prefixes, not subdomains
 
@@ -209,7 +209,7 @@ npm.
 - **Consumers in this repo:** the docs playground (`docs/components/DeviceConnection.vue`)
   is built on `@hackbox/host` + `@hackbox/vue`, through their built `dist/`
   like a real npm consumer; the docs `dev` and `build` scripts run
-  `build:sdk` first. User docs live in `docs/content/5.javascript-sdk/`, so
+  `build:sdk` first. User docs live in `docs/content/javascript-sdk/`, so
   keep them in step with the API.
 - **Releasing is staged:** every merge to `main` that changes what the
   packages ship runs `.github/workflows/release-sdk.yml`, which **stages** all
@@ -271,7 +271,7 @@ cd relay && npm run dev   # wrangler dev — Room DO (partyserver, :1999)
 cd api   && npm run dev   # wrangler dev — Hono API (:8787)
 cd admin && npm run dev   # nuxt dev (:9003), DB + RELAY bindings via nitro-cloudflare-dev
 cd client && npm run dev  # vite (:9001)
-cd docs  && npm run dev   # nuxt dev (:9002)
+cd docs  && npm run dev   # vitepress dev (:9002)
 ```
 
 Each Worker dir has `npm run type-check` (`tsc --noEmit`, or `nuxt typecheck` /
@@ -386,7 +386,7 @@ tests execute *inside* `workerd` (config: each Worker's `vitest.config.ts`);
   node via `svelte/store`).
 
 `.github/workflows/ci.yml` runs `fmt:check` + each project's type-check and tests
-on every push/PR.
+(and a docs site build) on every push/PR.
 
 ### D1 schema
 
@@ -426,7 +426,7 @@ are documented in `docs/content/` (the public docs).
 3. Emit socket events for user interactions via the injected socket
    (`inject("socket")`) — `msg` on submit, `change` while editing.
 4. The host receives those as `msg` / `change` envelopes from the relay.
-5. Document the component in `docs/content/2.components/`.
+5. Document the component in `docs/content/components/`.
 
 ### Updating member state from a host
 
