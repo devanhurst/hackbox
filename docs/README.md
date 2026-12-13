@@ -7,7 +7,7 @@ assets-only Cloudflare Worker.
 ## Layout
 
 - `content/` — the pages, as Markdown. The folders (`basics`, `components`, `advanced`,
-  `tutorials`, `javascript-sdk`) become URL paths.
+  `tutorials`, `unity-sdk`, `javascript-sdk`) become URL paths.
 - `.vitepress/config.mts` — site config, including the **sidebar**: a new page has to be
   added to its section's `pages` list there to appear in the navigation. Page titles come from
   each page's frontmatter `title`.
