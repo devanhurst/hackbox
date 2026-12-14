@@ -41,6 +41,16 @@ function pageTitle(dir: string, page: string): string {
   return title.replace(/^["']|["']$/g, "");
 }
 
+function sidebarGroups(groups: typeof sections) {
+  return groups.map(({ text, dir, pages }) => ({
+    text,
+    items: pages.map((page) => ({
+      text: pageTitle(dir, page),
+      link: page === "index" ? `/${dir}/` : `/${dir}/${page}`,
+    })),
+  }));
+}
+
 export default defineConfig({
   title: "Hackbox",
   description: DESCRIPTION,
@@ -69,20 +79,18 @@ export default defineConfig({
   themeConfig: {
     nav: [
       {
-        text: "Docs",
+        text: "Build",
         link: "/basics/getting-started",
-        activeMatch: "^/(?!tutorials/playground|games)",
+        activeMatch: "^/(basics|components|advanced|tutorials|unity-sdk|javascript-sdk)/",
       },
-      { text: "Playground", link: "/tutorials/playground" },
-      { text: "Games", link: "/games/" },
+      { text: "Browse", link: "/games/", activeMatch: "^/games/" },
     ],
-    sidebar: sections.map(({ text, dir, pages }) => ({
-      text,
-      items: pages.map((page) => ({
-        text: pageTitle(dir, page),
-        link: page === "index" ? `/${dir}/` : `/${dir}/${page}`,
-      })),
-    })),
+    // One sidebar per path: build pages get the build guides, games pages get
+    // the games pages. The more specific key wins.
+    sidebar: {
+      "/games/": sidebarGroups(sections.filter(({ dir }) => dir === "games")),
+      "/": sidebarGroups(sections.filter(({ dir }) => dir !== "games")),
+    },
     socialLinks: [{ icon: "github", link: "https://github.com/devanhurst/hackbox" }],
     search: { provider: "local" },
     editLink: {
