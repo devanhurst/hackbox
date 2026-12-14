@@ -13,4 +13,4 @@ Everything here runs on Hackbox: a host drives the UI onto players' phones, and 
 
 <GamesGrid kind="tool" />
 
-Built something with Hackbox? [List it here](/games/list-your-game).
+Built something with Hackbox? [List it here](/games/list-your-game). Want to make one? [Start building](/basics/getting-started).
