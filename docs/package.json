@@ -7,6 +7,7 @@
     "dev": "npm run build:sdk && vitepress dev --port 9002",
     "build": "npm run build:sdk && rm -rf dist && vitepress build",
     "preview": "npm run build && wrangler dev",
+    "test": "node --test test/*.test.mjs",
     "deploy": "wrangler deploy",
     "build:sdk": "npm -w @hackbox/host -w @hackbox/vue run build"
   },

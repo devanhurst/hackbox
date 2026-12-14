@@ -1,0 +1,26 @@
+[
+  {
+    "id": "millionaire",
+    "name": "Millionaire",
+    "kind": "game",
+    "description": "The game show that changed game shows! The original game, with online multiplayer Fastest Finger First and Ask the Audience.",
+    "author": "Devan Hurst",
+    "authorUrl": "https://github.com/devanhurst",
+    "url": "https://millionaire.devdev.ca",
+    "platform": "Web",
+    "tags": ["Game show", "Audience voting", "OBS"],
+    "added": "2026-12-13"
+  },
+  {
+    "id": "hackbox-to-keyboard",
+    "name": "Hackbox to Keyboard",
+    "kind": "tool",
+    "description": "A desktop host that turns players' phone taps into real keypresses, so a Hackbox room can drive any game or app.",
+    "author": "Devan Hurst",
+    "authorUrl": "https://github.com/devanhurst",
+    "url": "https://github.com/devanhurst/hackbox-to-keyboard/releases",
+    "platform": "Desktop (macOS, Windows)",
+    "tags": ["Host", "Keyboard input"],
+    "added": "2026-12-13"
+  }
+]

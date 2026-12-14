@@ -31,6 +31,7 @@ const sections: { text: string; dir: string; pages: string[] }[] = [
     dir: "javascript-sdk",
     pages: ["getting-started", "screens-and-rounds", "frameworks", "lifecycle", "testing"],
   },
+  { text: "Games", dir: "games", pages: ["index", "list-your-game"] },
 ];
 
 function pageTitle(dir: string, page: string): string {
@@ -67,12 +68,20 @@ export default defineConfig({
   },
   themeConfig: {
     nav: [
-      { text: "Docs", link: "/basics/getting-started", activeMatch: "^/(?!tutorials/playground)" },
+      {
+        text: "Docs",
+        link: "/basics/getting-started",
+        activeMatch: "^/(?!tutorials/playground|games)",
+      },
       { text: "Playground", link: "/tutorials/playground" },
+      { text: "Games", link: "/games/" },
     ],
     sidebar: sections.map(({ text, dir, pages }) => ({
       text,
-      items: pages.map((page) => ({ text: pageTitle(dir, page), link: `/${dir}/${page}` })),
+      items: pages.map((page) => ({
+        text: pageTitle(dir, page),
+        link: page === "index" ? `/${dir}/` : `/${dir}/${page}`,
+      })),
     })),
     socialLinks: [{ icon: "github", link: "https://github.com/devanhurst/hackbox" }],
     search: { provider: "local" },

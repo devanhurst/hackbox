@@ -17,4 +17,7 @@ hero:
     - theme: alt
       text: JavaScript SDK
       link: /javascript-sdk/getting-started
+    - theme: alt
+      text: Browse games
+      link: /games/
 ---
