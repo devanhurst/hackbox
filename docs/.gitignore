@@ -1,9 +1,5 @@
-# Nuxt dev/build outputs
-.output
-.data
-.nuxt
-.nitro
-.cache
+# VitePress build output and cache
+.vitepress/cache
 dist
 
 # Wrangler local dev state

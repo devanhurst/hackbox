@@ -1,9 +1,10 @@
 <script setup lang="ts">
+import { ref, watch } from "vue";
 import JsonEditorVue from "json-editor-vue";
 import { Mode } from "vanilla-jsoneditor";
+import DeviceConnection from "./DeviceConnection.vue";
 
 const deviceConnection = ref<any>(null);
-const roomCode = ref<string | null>(null);
 
 const samples: { name: string; payload: any }[] = [
   {
@@ -309,22 +310,21 @@ watch(json, (newValue) => {
 </script>
 
 <template>
-  <div class="flex flex-col gap-6">
-    <DeviceConnection ref="deviceConnection" :room-code="roomCode" />
+  <div class="playground">
+    <DeviceConnection ref="deviceConnection" />
 
-    <div class="flex flex-col gap-2">
-      <span class="text-sm text-muted">Start from a sample:</span>
-      <div class="flex flex-wrap gap-2">
-        <UButton
+    <div class="samples">
+      <span class="muted">Start from a sample:</span>
+      <div class="sample-buttons">
+        <button
           v-for="sample in samples"
           :key="sample.name"
-          color="neutral"
-          variant="subtle"
-          size="sm"
+          class="sample"
+          type="button"
           @click="loadSample(sample)"
         >
           {{ sample.name }}
-        </UButton>
+        </button>
       </div>
     </div>
 
@@ -338,3 +338,38 @@ watch(json, (newValue) => {
     </ClientOnly>
   </div>
 </template>
+
+<style scoped>
+.playground {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  margin: 24px 0;
+}
+.samples {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.muted {
+  font-size: 14px;
+  color: var(--vp-c-text-2);
+}
+.sample-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.sample {
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 8px;
+  background: var(--vp-c-default-soft);
+  padding: 4px 12px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.sample:hover {
+  border-color: var(--vp-c-brand-1);
+  color: var(--vp-c-brand-1);
+}
+</style>

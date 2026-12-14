@@ -1,0 +1,150 @@
+name: Release SDK
+
+# Releases the JavaScript SDK (@hackbox/host, @hackbox/react, @hackbox/vue,
+# @hackbox/svelte) on every merge to main that changes what the packages
+# ship. The four packages always release together, at one version.
+#
+# Releases are *staged*: this workflow uploads them with `npm stage publish`,
+# and nothing is public until a maintainer approves each package on
+# npmjs.com (or with `npm stage approve`), with 2FA. The run's summary says
+# what's waiting.
+#
+# The version is worked out here (scripts/sdk-release-version.mjs): the next
+# patch after the newest released or staged version, unless the repo's
+# version is higher. For a minor, major or prerelease, run
+# `npm run sdk:version -- <version>` in the PR. The version isn't committed
+# back to main; each staged release is tagged `sdk-v<version>` instead.
+#
+# Run it by hand ("Run workflow") for a dry run: every check, and
+# `npm stage publish --dry-run`. Untick "dry run" to stage the current main.
+# If a run fails part-way, reject whatever it staged (`npm stage reject`)
+# before running it again, as a staged version can't be staged twice.
+#
+# Auth: npm trusted publishing (OIDC), configured for each package on
+# npmjs.com to allow staging only. No npm token or repository secret is used.
+# Packages carry provenance.
+
+on:
+  push:
+    branches: [main]
+    # What the packages ship. Tests, test config and sdk/README.md (not in any
+    # package) don't trigger a release.
+    paths:
+      - "sdk/*/src/**"
+      - "sdk/*/package.json"
+      - "sdk/*/README.md"
+      - "sdk/*/tsconfig.build.json"
+      - "sdk/tsconfig.base.json"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Dry run (check and pack, publish nothing)"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write # push the sdk-v<version> tag
+  id-token: write # npm provenance and trusted publishing
+
+# One release at a time, in merge order: each works out its version from what
+# the previous one published.
+concurrency:
+  group: release-sdk
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+          registry-url: https://registry.npmjs.org
+      - run: npm ci
+
+      - name: Check versions
+        run: |
+          version=$(node -p "require('./sdk/host/package.json').version")
+          for pkg in react vue svelte; do
+            node -e "
+              const p = require('./sdk/$pkg/package.json');
+              if (p.version !== '$version') throw new Error(p.name + ' is ' + p.version + ', expected $version. Run npm run sdk:version.');
+              if (p.dependencies['@hackbox/host'] !== '^$version') throw new Error(p.name + ' depends on @hackbox/host ' + p.dependencies['@hackbox/host'] + ', expected ^$version. Run npm run sdk:version.');
+            "
+          done
+
+      - run: npm -w @hackbox/host -w @hackbox/react -w @hackbox/vue -w @hackbox/svelte run type-check
+      - run: npm -w @hackbox/host -w @hackbox/react -w @hackbox/vue -w @hackbox/svelte test
+
+      - name: Set the release version
+        run: |
+          version=$(node scripts/sdk-release-version.mjs)
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          # Only reachable for a prerelease set in the repo (any other version
+          # is bumped past the tags): it was already staged by an earlier run.
+          if git ls-remote --exit-code --tags origin "refs/tags/sdk-v$version" >/dev/null; then
+            echo "sdk-v$version is already staged or released; nothing to do."
+            echo "SKIP=true" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          echo "Releasing $version"
+          node scripts/sdk-version.mjs "$version" --no-lockfile
+
+      - if: env.SKIP != 'true'
+        run: npm run sdk:build
+
+      # Stage, don't publish: a staged version isn't public until a maintainer
+      # approves it on npmjs.com with 2FA, so a compromised workflow can't ship
+      # a release on its own. The trusted publishers only allow staging.
+      # `npm stage` ignores --workspace, so run it in each package. The core
+      # first: the adapters depend on it.
+      - name: Stage on npm
+        if: env.SKIP != 'true'
+        run: |
+          for pkg in host react vue svelte; do
+            name=$(node -p "require('./sdk/$pkg/package.json').name")
+            if npm view "$name@$VERSION" version >/dev/null 2>&1; then
+              echo "$name@$VERSION is already on npm; skipping."
+              continue
+            fi
+            # Prereleases (1.2.0-beta.1) go to the "next" dist-tag, not "latest".
+            tag=latest
+            case "$VERSION" in *-*) tag=next ;; esac
+            if [ "$DRY_RUN" = "true" ]; then
+              (cd "sdk/$pkg" && npm stage publish --tag "$tag" --access public --dry-run)
+            else
+              (cd "sdk/$pkg" && npm stage publish --tag "$tag" --access public)
+            fi
+          done
+
+      # npm's debug log has the detail its one-line errors leave out (for
+      # trusted publishing, which step of the OIDC exchange failed). Action
+      # logs are public, so anything shaped like a token is masked first.
+      - name: Show npm's debug log
+        if: failure()
+        run: |
+          cat ~/.npm/_logs/*-debug-*.log 2>/dev/null \
+            | sed -E 's/eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*/[jwt]/g; s/npm_[A-Za-z0-9]{20,}/[token]/g' \
+            || echo "No npm debug log."
+
+      # The tag reserves the version: the next release counts it even before
+      # this one is approved and visible on npm.
+      - name: Tag the release
+        if: env.DRY_RUN != 'true' && env.SKIP != 'true'
+        run: |
+          git tag "sdk-v$VERSION" "$GITHUB_SHA"
+          git push origin "sdk-v$VERSION"
+          {
+            echo "## Staged $VERSION, waiting for approval"
+            echo
+            echo "Nothing is public yet. Approve each package on npmjs.com (its staged versions), or from a terminal with 2FA, core first:"
+            echo
+            echo '```bash'
+            echo "npm stage list @hackbox/host     # then react, vue, svelte"
+            echo "npm stage approve <stage-id>"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

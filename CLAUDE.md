@@ -27,7 +27,8 @@ and (for the live path) no managed database.
 | `client/` | `hackbox-client` | The Vue 3 player SPA, served as a static-assets Worker. |
 | `admin/` | `hackbox-admin` | A Nuxt 3 admin dashboard (Access-protected) reading room/member history from D1 + live presence from the relay. |
 | `db/` | — | The Cloudflare **D1** schema (`schema.sql`) — permanent room/member history. |
-| `docs/` | — | The public docs site (Nuxt Content, hackbox.ca/docs). Source under `docs/content/`. |
+| `sdk/` | — | The public **JavaScript SDK** for hosts: `@hackbox/host` (core) + `@hackbox/react`, `@hackbox/vue`, `@hackbox/svelte` adapters. npm packages, not Workers. |
+| `docs/` | — | The public docs site (VitePress, hackbox.ca/docs). Pages under `docs/content/`; the sidebar is listed in `docs/.vitepress/config.mts`. |
 
 ### Routing — apex path prefixes, not subdomains
 
@@ -177,6 +178,52 @@ Data sources: **D1** (`DB` binding) for the durable listing, the **relay**
 helpers in `admin/server/utils/rooms.ts`. `nitro-cloudflare-dev` wires the `DB`
 and `RELAY` bindings into `nuxt dev`.
 
+### SDK (`sdk/`) — the JavaScript host library
+
+npm packages for third-party hosts written in JS/TS, built on the wire protocol
+above (so a protocol change is an SDK change too). Not deployed; published to
+npm.
+
+- `sdk/host` — `@hackbox/host`, **zero runtime dependencies**. `createRoom()` /
+  `connectRoom()` → a `Room`: its own transport (`src/transport.ts`: envelope,
+  25s keepalive, backoff reconnect, ≥4000 terminal close → typed
+  `HackboxError`), roster diffing into `join`/`leave`/`return`/`rename`,
+  `show()` which composes complete screens from room-wide `defaults`
+  (`src/screen.ts`; state is a full replacement), component builders, and
+  `collect()` for rounds. `@hackbox/host/testing` exports `FakeRelay`, an
+  in-memory api + relay with simulated players.
+- Reactive values (`room.status`, `room.players`, `room.error`) are
+  `Readable`s: `get()` (stable identity until changed, for
+  `useSyncExternalStore`), `listen()`, and `subscribe()` (the Svelte store
+  contract). Adapters are thin wrappers over these — keep logic in the core.
+- **Framework safety rules:** no side effects at import (SSR); rooms are only
+  created client-side (effect / `onMounted` / store start in the browser);
+  `createRoom({ key })` dedupes via a `globalThis` registry (StrictMode,
+  HMR); `room.acquire()` ref-counts the connection with a short linger so a
+  release + re-acquire keeps one socket; `Room` sets `__v_skip` so Vue never
+  proxies it.
+- Each package builds with `tsc` (`npm run sdk:build` from the root, core
+  first). The adapters' `tsconfig.json` `paths` and `vitest.config.ts`
+  aliases point `@hackbox/host` at the core's `src/`, so type-check and tests
+  don't need a build.
+- **Consumers in this repo:** the docs playground (`docs/components/DeviceConnection.vue`)
+  is built on `@hackbox/host` + `@hackbox/vue`, through their built `dist/`
+  like a real npm consumer; the docs `dev` and `build` scripts run
+  `build:sdk` first. User docs live in `docs/content/javascript-sdk/`, so
+  keep them in step with the API. The Unity SDK has its own docs in
+  `docs/content/unity-sdk/`, written against the
+  [hackbox-unity](https://github.com/devanhurst/hackbox-unity) package (a separate repo),
+  so a change to the wire protocol means checking those pages too.
+- **Releasing is staged:** every merge to `main` that changes what the
+  packages ship runs `.github/workflows/release-sdk.yml`, which **stages** all
+  four at one new version (`npm stage publish`, via npm **trusted publishing**:
+  OIDC, no token or secret) and tags it `sdk-v<v>`. Nothing is public until a
+  maintainer approves each package on npm with 2FA. The version defaults to
+  the next patch after the newest on npm or in the `sdk-v*` tags
+  (`scripts/sdk-release-version.mjs`) and is **not committed back**, so the
+  repo's `package.json` version is a floor. For a minor, major or prerelease,
+  run `npm run sdk:version -- <v>` in the PR. Details in `sdk/README.md`.
+
 ### Database (`db/`) — Cloudflare D1
 
 A single D1 database, `hackbox`, holding **permanent room + member history only**
@@ -202,8 +249,8 @@ The repo is an **npm workspaces** monorepo: one root `package-lock.json`
 installs every Worker (`npm ci` at the root). Run one workspace's script with
 `npm -w hackbox-<dir> run <script>` or from inside its directory.
 
-Lint/format are at the **repo root** (oxlint + oxfmt), enforced by a Husky +
-lint-staged pre-commit hook:
+Lint/format are at the **repo root** (oxlint + oxfmt), enforced in CI (`fmt:check`; there is no
+git hook):
 
 ```bash
 npm run lint        # oxlint --type-aware
@@ -227,7 +274,7 @@ cd relay && npm run dev   # wrangler dev — Room DO (partyserver, :1999)
 cd api   && npm run dev   # wrangler dev — Hono API (:8787)
 cd admin && npm run dev   # nuxt dev (:9003), DB + RELAY bindings via nitro-cloudflare-dev
 cd client && npm run dev  # vite (:9001)
-cd docs  && npm run dev   # nuxt dev (:9002)
+cd docs  && npm run dev   # vitepress dev (:9002)
 ```
 
 Each Worker dir has `npm run type-check` (`tsc --noEmit`, or `nuxt typecheck` /
@@ -260,7 +307,7 @@ other by swapping the worker segment of their own hostname:
 - **client** → api and relay (`client/src/config/index.ts`). A client opened
   from a deployment URL (an 8-hex id instead of the branch) has no sibling and
   uses `hackbox.ca`.
-- **docs** → api and relay, for the live demo
+- **docs** → api, relay and client, for the live demo
   (`docs/components/DeviceConnection.vue`), with the same deployment-URL
   fallback to `hackbox.ca`.
 - **api** and **admin** → relay. A Preview's service bindings always reach the
@@ -335,8 +382,14 @@ tests execute *inside* `workerd` (config: each Worker's `vitest.config.ts`);
   Nuxt runtime is needed — but `npm test` does need `.nuxt/tsconfig` (from the
   `postinstall` `nuxt prepare`) for the transform to resolve types.
 
+- **`sdk/`** — `sdk/host` runs in node against `FakeRelay` (`test/room.test.ts`)
+  plus a hand-driven socket for the transport rules (`test/transport.test.ts`).
+  The adapters test StrictMode (one room, one socket), SSR (no network,
+  idle snapshot) and room switching (`react/` + `vue/` in jsdom, `svelte/` in
+  node via `svelte/store`).
+
 `.github/workflows/ci.yml` runs `fmt:check` + each project's type-check and tests
-on every push/PR.
+(and a docs site build) on every push/PR.
 
 ### D1 schema
 
@@ -376,7 +429,7 @@ are documented in `docs/content/` (the public docs).
 3. Emit socket events for user interactions via the injected socket
    (`inject("socket")`) — `msg` on submit, `change` while editing.
 4. The host receives those as `msg` / `change` envelopes from the relay.
-5. Document the component in `docs/content/2.components/`.
+5. Document the component in `docs/content/components/`.
 
 ### Updating member state from a host
 

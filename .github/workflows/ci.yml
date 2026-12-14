@@ -18,8 +18,6 @@ jobs:
           node-version: 26
           cache: npm
       - run: npm ci
-        env:
-          HUSKY: "0"
       - run: npm run fmt:check
 
   relay:
@@ -31,23 +29,8 @@ jobs:
           node-version: 26
           cache: npm
       - run: npm ci
-        env:
-          HUSKY: "0"
       - run: npm -w hackbox-relay run type-check
       - run: npm -w hackbox-relay test
-
-  docs:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 26
-          cache: npm
-      - run: npm ci
-        env:
-          HUSKY: "0"
-      - run: npm -w hackbox-docs test
 
   api:
     runs-on: ubuntu-latest
@@ -58,8 +41,6 @@ jobs:
           node-version: 26
           cache: npm
       - run: npm ci
-        env:
-          HUSKY: "0"
       - run: npm -w hackbox-api run type-check
       - run: npm -w hackbox-api test
 
@@ -72,8 +53,6 @@ jobs:
           node-version: 26
           cache: npm
       - run: npm ci
-        env:
-          HUSKY: "0"
       - run: npm -w hackbox-client run type-check
       - run: npm -w hackbox-client test
 
@@ -89,7 +68,35 @@ jobs:
       # admin/.nuxt/tsconfig, which both the type-check and the test transform
       # resolve against.
       - run: npm ci
-        env:
-          HUSKY: "0"
       - run: npm -w hackbox-admin run type-check
       - run: npm -w hackbox-admin test
+
+  # The JavaScript SDK (@hackbox/host + the React/Vue/Svelte adapters). The
+  # adapters type-check and test against the core's source; the build step
+  # checks that the published output compiles in dependency order.
+  sdk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - run: npm -w @hackbox/host -w @hackbox/react -w @hackbox/vue -w @hackbox/svelte run type-check
+      - run: npm -w @hackbox/host -w @hackbox/react -w @hackbox/vue -w @hackbox/svelte test
+      - run: npm run sdk:build
+
+  # The docs site (VitePress). Building it renders every page and the playground,
+  # so a broken page, bad frontmatter or a missing sidebar entry fails here.
+  docs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - run: npm -w hackbox-docs test
+      - run: npm -w hackbox-docs run build

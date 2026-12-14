@@ -1,59 +1,49 @@
 # Hackbox Docs
 
-Official documentation and interactive playground for Hackbox, built with [Docus](https://docus.dev).
+The public documentation site for Hackbox (hackbox.ca/docs), built with
+[VitePress](https://vitepress.dev). It is prerendered to static HTML and served by an
+assets-only Cloudflare Worker.
 
-## Features
+## Layout
 
-### Documentation
+- `content/` — the pages, as Markdown. The folders (`basics`, `components`, `advanced`,
+  `tutorials`, `unity-sdk`, `javascript-sdk`) become URL paths.
+- `.vitepress/config.mts` — site config, including the **sidebar**: a new page has to be
+  added to its section's `pages` list there to appear in the navigation. Page titles come from
+  each page's frontmatter `title`.
+- `.vitepress/theme/` — the theme: VitePress's default theme plus a page-title header and the
+  `<Playground />` component.
+- `components/` — the Vue components behind the playground (`Playground.vue`,
+  `DeviceConnection.vue`), built on `@hackbox/host` and `@hackbox/vue`.
 
-Built with Docus, providing:
+## Writing pages
 
-- Modern, responsive design with dark mode
-- Full-text search
-- Automatic navigation from content structure
-- MDC (Markdown Components) support
+Standard Markdown plus VitePress's extensions:
 
-Content includes:
+- Callouts: `::: tip`, `::: info` or `::: warning` (optionally with a title), closed with `:::`.
+- Tabbed code blocks: wrap fences labelled like ` ```bash [React] ` in `::: code-group`.
+- The interactive playground: `<Playground />`.
 
-- Getting started guide
-- API reference
-- Component library documentation
-- Interactive playground guide
+Absolute links such as `/basics/concepts#member-state` get the `/docs/` base added for you.
+Heading anchors that start with a digit are prefixed with an underscore
+(`#_1-create-a-room`).
 
-### Interactive Playground
+## Development
 
-The playground (`/playground`) provides a complete environment for testing Hackbox integrations:
-
-- **JSON Editor** - Direct JSON editing with syntax validation
-- **Live Device Testing** - Real-time sync with connected mobile devices
-
-## Getting Started
-
-### Installation
-
-```bash
-cd docs
-npm install
-```
-
-### Development
-
-It's preferred to run all hackbox services at once.
+From the repo root, `npm run dev` runs the client and the docs together. To run only the docs:
 
 ```bash
-# From the root directory
-npm run dev
+cd docs && npm run dev    # http://localhost:9002/docs/
 ```
 
-The server is available at `http://localhost:9000`
-The client is available at `http://localhost:9001`
-The documentation site will be available at `http://localhost:9002/`
+```bash
+npm -w hackbox-docs run build   # builds the SDK packages, then the site into dist/docs
+```
 
-## Using the Playground
+The playground talks to the local Workers in dev (api on `:8787`, relay on `:1999`, player
+client on `:9001`). Set `VITE_API_URL` and `VITE_RELAY_HOST` to point it elsewhere.
 
-### Testing on Real Devices
+## Deployment
 
-1. Navigate to `/docs/playground`
-2. Click "Create Room" to start a server connection
-3. Edit the payload in the builder/editor
-4. Changes automatically sync to connected devices=
+Workers Builds runs `npm run build` and deploys `dist/` with `wrangler.toml` (`hackbox.ca/docs*`).
+VitePress writes to `dist/docs/`, so on-disk paths match the `/docs/*` URLs.
