@@ -52,10 +52,16 @@ If `createRoom()` fails, it throws a `HackboxError` with code `create-failed`.
 
 ## Resuming after a reload
 
-Pass `resume: true` and the SDK saves the room in `sessionStorage`. After a reload, `createRoom()` reconnects to the same room if the relay still has it, so players keep their seats:
+Pass `resume: true` and the SDK saves the room in `sessionStorage`. After a reload, `createRoom()` reconnects to the same room if the relay still has it, so players keep their seats. If the existence check can't be completed (you're offline, or the api returns an error), the saved room is kept and the connection retries; it is dropped only when the relay says the room is gone.
 
 ```ts
 const room = await createRoom({ resume: true });
+```
+
+`sessionStorage` is per tab, so a host reopened in a new tab or after a browser restart starts a new room. Pass `storage: localStorage` to resume across tabs and restarts:
+
+```ts
+const room = await createRoom({ resume: true, storage: localStorage });
 ```
 
 Your game state is your own to keep: the relay remembers players and their screens, not your scores.

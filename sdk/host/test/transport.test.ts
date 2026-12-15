@@ -38,16 +38,23 @@ function setup() {
   const frames: [string, unknown][] = [];
   const statuses: ConnectionStatus[] = [];
   const fatal: string[] = [];
+  const events: string[] = [];
   const transport = new Transport(
     { url: "wss://hackbox.test/r/ABCD?userId=h", WebSocket: MockSocket },
     {
       onFrame: (type, payload) => frames.push([type, payload]),
-      onStatus: (s) => statuses.push(s),
-      onFatal: (e) => fatal.push(`${e.code}:${e.closeCode}`),
+      onStatus: (s) => {
+        statuses.push(s);
+        events.push(`status:${s}`);
+      },
+      onFatal: (e) => {
+        fatal.push(`${e.code}:${e.closeCode}`);
+        events.push("fatal");
+      },
     },
   );
   transport.open();
-  return { transport, frames, statuses, fatal, socket: () => MockSocket.instances.at(-1)! };
+  return { transport, frames, statuses, fatal, events, socket: () => MockSocket.instances.at(-1)! };
 }
 
 beforeEach(() => {
@@ -83,7 +90,7 @@ describe("Transport", () => {
   });
 
   it("treats close codes >= 4000 as terminal, reporting the error frame's message", () => {
-    const { statuses, fatal, socket } = setup();
+    const { statuses, fatal, events, socket } = setup();
     socket().open();
     socket().receive(
       JSON.stringify({ type: "error", payload: { message: "This room has been deleted." } }),
@@ -93,6 +100,8 @@ describe("Transport", () => {
 
     expect(fatal).toEqual(["room-deleted:4000"]);
     expect(statuses.at(-1)).toBe("ended");
+    // The error is set before "ended" is announced, so a status listener can read it.
+    expect(events.slice(-2)).toEqual(["fatal", "status:ended"]);
     expect(MockSocket.instances).toHaveLength(1);
   });
 

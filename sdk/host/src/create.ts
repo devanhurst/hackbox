@@ -28,7 +28,11 @@ export interface CreateRoomOptions extends ConnectionOptions {
    * the next page load, if the relay still has it. Default `false`.
    */
   resume?: boolean;
-  /** Where `resume` keeps the room. Default `sessionStorage`. */
+  /**
+   * Where `resume` keeps the room. Default `sessionStorage`, which is per tab:
+   * a host reopened in a new tab starts a new room. Pass `localStorage` to
+   * resume across tabs and browser restarts.
+   */
   storage?: StorageLike;
 }
 
@@ -93,7 +97,7 @@ async function openRoom(options: CreateRoomOptions): Promise<Room> {
   const storageKey = `hackbox:room:${options.key ?? "default"}`;
 
   let saved = storage ? readSaved(storage, storageKey) : null;
-  if (saved && !(await roomExists(fetcher, apiUrl, saved))) {
+  if (saved && (await roomIsGone(fetcher, apiUrl, saved))) {
     storage?.removeItem(storageKey);
     saved = null;
   }
@@ -146,12 +150,18 @@ async function postRoom(
   return body.roomCode;
 }
 
-async function roomExists(fetcher: FetchLike, apiUrl: string, saved: SavedRoom): Promise<boolean> {
+/**
+ * True only when the api explicitly says the room no longer exists. A network
+ * error or a non-OK response proves nothing (a blip or a 5xx during a reload),
+ * so the saved room is kept and the connection retries it.
+ */
+async function roomIsGone(fetcher: FetchLike, apiUrl: string, saved: SavedRoom): Promise<boolean> {
   try {
     const query = new URLSearchParams({ userId: saved.hostId });
     const response = await fetcher(`${apiUrl}/rooms/${encodeURIComponent(saved.code)}?${query}`);
-    const body = (await response.json()) as { exists?: boolean } | null;
-    return Boolean(response.ok && body?.exists);
+    if (!response.ok) return false;
+    const body = (await response.json()) as { exists?: unknown } | null;
+    return body?.exists === false;
   } catch {
     return false;
   }

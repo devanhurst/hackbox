@@ -136,8 +136,9 @@ export class Transport {
       if (event.code >= FATAL_CLOSE) {
         this.stopped = true;
         this.queue = [];
-        this.handlers.onStatus("ended");
+        // Set the error first so a status listener that sees "ended" can read it.
         this.handlers.onFatal(errorFromRelay(this.lastErrorMessage ?? event.reason, event.code));
+        this.handlers.onStatus("ended");
         return;
       }
       if (!this.stopped) this.scheduleReconnect();

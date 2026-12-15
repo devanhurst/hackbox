@@ -78,6 +78,54 @@ describe("createRoom", () => {
     expect(fresh.code).toBe("EFGH");
   });
 
+  it("keeps the saved room when the existence check fails, and drops it only on exists: false", async () => {
+    const storage = new Map<string, string>();
+    const store = {
+      getItem: (k: string) => storage.get(k) ?? null,
+      setItem: (k: string, v: string) => void storage.set(k, v),
+      removeItem: (k: string) => void storage.delete(k),
+    };
+    const first = await setup({ key: "game", resume: true, storage: store });
+    first.disconnect();
+    const reload = () =>
+      delete (globalThis as Record<symbol, unknown>)[Symbol.for("hackbox.sdk.rooms")];
+    const probe = (fetch: typeof relay.fetch) => ({ ...relay.options(), fetch });
+
+    // A network error during the reload must not move everyone to a new room.
+    reload();
+    const offline = await createRoom({
+      ...probe(async (input, init) => {
+        if (String(input).includes("/rooms/ABCD")) throw new TypeError("network down");
+        return relay.fetch(input, init);
+      }),
+      onWarning: () => {},
+      key: "game",
+      resume: true,
+      storage: store,
+    });
+    rooms.push(offline);
+    expect(offline.code).toBe(first.code);
+    expect(relay.roomsCreated).toBe(1);
+    offline.disconnect();
+
+    // Neither must a 5xx.
+    reload();
+    const flaky = await createRoom({
+      ...probe(async (input, init) =>
+        String(input).includes("/rooms/ABCD")
+          ? new Response("oops", { status: 503 })
+          : relay.fetch(input, init),
+      ),
+      onWarning: () => {},
+      key: "game",
+      resume: true,
+      storage: store,
+    });
+    rooms.push(flaky);
+    expect(flaky.code).toBe(first.code);
+    expect(relay.roomsCreated).toBe(1);
+  });
+
   it("throws a HackboxError when the api refuses", async () => {
     await expect(createRoom({ ...relay.options(), hostId: "" })).rejects.toMatchObject({
       name: "HackboxError",
