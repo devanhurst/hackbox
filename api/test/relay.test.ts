@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { generateRoomCode, previewRelay, RelayClient } from "../src/relay";
+import { BLOCKED_FRAGMENTS, isBlockedRoomCode } from "../src/roomCodeBlocklist";
 
 // A stub service binding: records the requests RelayClient makes and replays
 // canned responses, so initRoom/probeRoom can be tested without the real relay.
@@ -25,6 +26,39 @@ describe("generateRoomCode", () => {
   it("excludes vowels and ambiguous letters (no A, E, I, O, U)", () => {
     const code = Array.from({ length: 200 }, () => generateRoomCode()).join("");
     expect(code).not.toMatch(/[AEIOU]/);
+  });
+});
+
+describe("room code blocklist", () => {
+  const CHARS = "BCDFGHJKLMNPQRSTVWXZ";
+  const drawsFor = (...codes: string[]) =>
+    codes.flatMap((code) => code.split("").map((c) => CHARS.indexOf(c) / CHARS.length));
+
+  it("blocks codes containing a blocked fragment, case-insensitively", () => {
+    expect(isBlockedRoomCode("NGGR")).toBe(true);
+    expect(isBlockedRoomCode("FCKS")).toBe(true);
+    expect(isBlockedRoomCode("bngr")).toBe(true);
+    expect(isBlockedRoomCode("BCDF")).toBe(false);
+  });
+
+  it("holds only fragments a generated code could contain", () => {
+    for (const fragment of BLOCKED_FRAGMENTS) {
+      expect(fragment).toMatch(/^[BCDFGHJKLMNPQRSTVWXZ]{1,4}$/);
+    }
+  });
+
+  it("never generates a blocked code", () => {
+    for (let i = 0; i < 2000; i++) {
+      expect(isBlockedRoomCode(generateRoomCode())).toBe(false);
+    }
+  });
+
+  it("draws again when the first draw is blocked", () => {
+    const draws = drawsFor("NGGR", "BCDF");
+    let next = 0;
+    vi.spyOn(Math, "random").mockImplementation(() => draws[next++] ?? 0);
+    expect(generateRoomCode()).toBe("BCDF");
+    vi.restoreAllMocks();
   });
 });
 

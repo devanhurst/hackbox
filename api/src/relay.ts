@@ -1,3 +1,5 @@
+import { isBlockedRoomCode } from "./roomCodeBlocklist";
+
 // The `/r/<code>` path must match the relay Worker's router (and the client SDK's
 // partysocket basePath).
 const RELAY_ORIGIN = "https://hackbox-relay";
@@ -5,8 +7,15 @@ const RELAY_ORIGIN = "https://hackbox-relay";
 const roomPath = (code: string) => `${RELAY_ORIGIN}/r/${code}`;
 
 const CONSONANTS = "BCDFGHJKLMNPQRSTVWXZ".split("");
-export const generateRoomCode = (): string =>
+const randomCode = (): string =>
   [1, 2, 3, 4].map(() => CONSONANTS[Math.floor(Math.random() * CONSONANTS.length)]).join("");
+
+// Codes are shown to whole rooms, so redraw any that spell something offensive.
+export const generateRoomCode = (): string => {
+  let code = randomCode();
+  while (isBlockedRoomCode(code)) code = randomCode();
+  return code;
+};
 
 export interface RoomProbe {
   exists: boolean;
