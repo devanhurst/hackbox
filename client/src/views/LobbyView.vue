@@ -295,7 +295,7 @@ const state = reactive({
 .input-area {
   display: flex;
   flex-direction: column;
-  margin-block: 10px;
+  margin-block: 6px;
   margin-inline: 20px;
 }
 
@@ -303,7 +303,7 @@ label {
   font-family: "Fredoka One", "Helvetica", "sans-serif";
   font-size: 18px;
   margin-left: 4px;
-  margin-bottom: 8px;
+  margin-bottom: 4px;
   letter-spacing: 0.5px;
   color: #f3eaff;
 }
@@ -323,7 +323,7 @@ label {
 button {
   border: 0;
   border-radius: 14px;
-  margin-top: 26px;
+  margin-top: 16px;
   font-family: "Fredoka One", "Helvetica", "sans-serif";
   font-size: 24px;
   letter-spacing: 1px;
