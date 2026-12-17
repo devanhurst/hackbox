@@ -66,6 +66,8 @@ export default defineConfig({
     return [["link", { rel: "canonical", href: `${SITE}/${path}` }]];
   },
   themeConfig: {
+    // The wordmark is always lowercase; prose (and the browser tab title) can say "Hackbox".
+    siteTitle: "hackbox",
     nav: [
       {
         text: "Build",
