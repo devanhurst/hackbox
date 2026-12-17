@@ -43,8 +43,19 @@ export default defineConfig({
   // index), llms-full.txt (every page in one file) and a .md beside each page.
   buildEnd: ({ outDir, srcDir }) =>
     writeLlmsFiles({ outDir, contentDir: srcDir, site: SITE, description: DESCRIPTION }),
+  // Dark by default, like the player lobby; the toggle still offers light.
+  appearance: "dark",
   head: [
-    ["meta", { name: "theme-color", content: "#6d28d9" }],
+    ["meta", { name: "theme-color", content: "#7c2fec" }],
+    ["link", { rel: "preconnect", href: "https://fonts.googleapis.com" }],
+    ["link", { rel: "preconnect", href: "https://fonts.gstatic.com", crossorigin: "" }],
+    [
+      "link",
+      {
+        rel: "stylesheet",
+        href: "https://fonts.googleapis.com/css2?family=Fredoka+One&family=Nunito:wght@400;600;800&display=swap",
+      },
+    ],
     ["meta", { property: "og:site_name", content: "Hackbox" }],
     ["meta", { property: "og:type", content: "website" }],
   ],

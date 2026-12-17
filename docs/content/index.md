@@ -5,7 +5,7 @@ titleTemplate: false
 description: Hackbox is a real-time multiplayer platform and developer SDK for building interactive, host-driven experiences where players use their mobile devices as live controllers. Bring your own WebSocket-compatible host and Hackbox handles the realtime sync.
 hero:
   name: Hackbox
-  text: Party games on everyone's phone 📦
+  text: Party games made easy 📦
   tagline: A host drives the screen. Players join from their phones with a room code. Hackbox handles the realtime sync.
   actions:
     - theme: brand
