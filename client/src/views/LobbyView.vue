@@ -207,6 +207,7 @@ const state = reactive({
 }
 
 .lobby-nav--wrapper {
+  flex-shrink: 0;
   display: flex;
   justify-content: center;
   min-height: 54px;
@@ -262,9 +263,16 @@ const state = reactive({
 }
 
 .lobby-main--wrapper {
+  /* Fill the space under the nav and scroll inside it. Without flex: 1 and
+     min-height: 0 this grows to its content's height, runs past the page
+     (body has overflow: hidden) and the bottom can't be reached. */
+  flex: 1;
+  min-height: 0;
   display: flex;
   justify-content: center;
-  overflow: scroll;
+  align-items: flex-start;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   -ms-overflow-style: none; /* IE and Edge */
   scrollbar-width: none; /* Firefox */
 }
@@ -276,7 +284,9 @@ const state = reactive({
 .lobby-main {
   display: flex;
   flex-direction: column;
-  justify-content: center;
+  /* Centred when it fits; when it's taller than the screen the auto margins
+     drop to zero, so the top stays reachable instead of being cut off. */
+  margin-block: auto;
   width: 100%;
   min-width: 300px;
   max-width: 350px;
