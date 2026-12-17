@@ -1,12 +1,227 @@
+/*
+ * The docs wear the player lobby's look (client/src/views/LobbyView.vue):
+ * a deep-purple night, a bright purple bar, Fredoka One for display type,
+ * Nunito for text, chunky rounded cards and yellow "PLAY"-style buttons.
+ */
 :root {
-  --vp-c-brand-1: #7c3aed;
-  --vp-c-brand-2: #6d28d9;
-  --vp-c-brand-3: #5b21b6;
-  --vp-c-brand-soft: rgba(124, 58, 237, 0.14);
+  --hb-purple: #7c2fec;
+  --hb-night: #1b0f33;
+  --hb-plum: #2a1854;
+  --hb-plum-2: #33206a;
+  --hb-edge: #4a2d8a;
+  --hb-ink: #3b2470;
+  --hb-yellow: #ffd23f;
+  --hb-yellow-shadow: #c99a00;
+  --hb-lilac: #cbbbe8;
+  --hb-display: "Fredoka One", "Helvetica", sans-serif;
+
+  --vp-font-family-base: "Nunito", "Helvetica", sans-serif;
+  --vp-c-brand-1: #6a1fd8;
+  --vp-c-brand-2: #7c2fec;
+  --vp-c-brand-3: #7c2fec;
+  --vp-c-brand-soft: rgba(124, 47, 236, 0.14);
+  --vp-c-bg: #faf7ff;
+  --vp-c-bg-alt: #f1eafd;
+  --vp-c-bg-elv: #ffffff;
+  --vp-c-bg-soft: #f1eafd;
+  --vp-c-divider: #e2d6f7;
+  --vp-c-gutter: #e2d6f7;
+
+  --vp-button-brand-bg: var(--hb-yellow);
+  --vp-button-brand-hover-bg: #ffdb5e;
+  --vp-button-brand-active-bg: #f5c51f;
+  --vp-button-brand-text: var(--hb-night);
+  --vp-button-brand-hover-text: var(--hb-night);
+  --vp-button-brand-active-text: var(--hb-night);
+  --vp-button-brand-border: transparent;
+  --vp-button-brand-hover-border: transparent;
+  --vp-button-brand-active-border: transparent;
+
+  --vp-home-hero-name-color: transparent;
+  --vp-home-hero-name-background: linear-gradient(120deg, #7c2fec 20%, #c26bff 60%, #ffb800);
+  --vp-home-hero-image-background-image: linear-gradient(135deg, #7c2fec 40%, #ffd23f 60%);
+  --vp-home-hero-image-filter: blur(56px);
 }
 
 .dark {
-  --vp-c-brand-1: #a78bfa;
-  --vp-c-brand-2: #8b5cf6;
-  --vp-c-brand-3: #7c3aed;
+  --vp-c-bg: var(--hb-night);
+  --vp-c-bg-alt: #160b2b;
+  --vp-c-bg-elv: var(--hb-plum);
+  --vp-c-bg-soft: var(--hb-plum);
+  --vp-c-divider: var(--hb-ink);
+  --vp-c-gutter: #120824;
+  --vp-c-border: var(--hb-edge);
+  --vp-c-text-1: #f3eaff;
+  --vp-c-text-2: var(--hb-lilac);
+  --vp-c-text-3: #8a7fa3;
+  --vp-c-brand-1: var(--hb-yellow);
+  --vp-c-brand-2: #ffdb5e;
+  --vp-c-brand-3: var(--hb-purple);
+  --vp-c-brand-soft: rgba(255, 210, 63, 0.14);
+  --vp-code-block-bg: #120824;
+  --vp-code-bg: rgba(124, 47, 236, 0.28);
+  --vp-code-color: #f3eaff;
+  --vp-c-default-soft: var(--hb-plum-2);
+  --vp-home-hero-name-background: linear-gradient(120deg, #c9a6ff 10%, #ffffff 50%, #ffd23f);
+}
+
+/* Display type: titles, headings, nav, sidebar groups, buttons. */
+.VPNavBarTitle .title,
+.vp-doc h1,
+.vp-doc h2,
+.vp-doc h3,
+.VPHero .name,
+.VPHero .text,
+.VPFeature .title,
+.VPSidebarItem.level-0 > .item .text,
+.VPButton,
+.VPDocAsideOutline .outline-title {
+  font-family: var(--hb-display);
+  font-weight: 400;
+  letter-spacing: 0.5px;
+}
+
+.VPHero .name,
+.VPHero .text {
+  letter-spacing: 0.5px;
+}
+
+.vp-doc h2 {
+  border-top: 0;
+}
+
+/* The bright purple bar the lobby has across its top. */
+.VPNavBar,
+.VPNavBar.has-sidebar .content-body,
+.VPNavBar:not(.home.top) .content-body,
+.VPNavBar.has-sidebar .title,
+.VPNavBar .content-body,
+.VPNavBar .title {
+  background-color: var(--hb-purple) !important;
+}
+.VPNavBar .divider-line,
+.VPNavBar .divider {
+  background-color: transparent !important;
+}
+.VPNavBarTitle .title {
+  font-size: 26px;
+  color: #ffffff;
+  border-bottom: 0 !important;
+}
+.VPNavBar .VPNavBarMenuLink,
+.VPNavBar .VPNavBarSearchButton,
+.VPNavBar .VPSocialLink,
+.VPNavBar .VPNavBarHamburger,
+.VPNavBar .VPNavBarExtra,
+.VPNavBar .text {
+  color: #f3eaff;
+  --vp-c-text-1: #f3eaff;
+  --vp-c-text-2: #e3d4ff;
+}
+.VPNavBar .VPNavBarMenuLink:hover,
+.VPNavBar .VPNavBarMenuLink.active {
+  color: var(--hb-yellow);
+}
+.VPNavBar .DocSearch-Button {
+  background: rgba(27, 15, 51, 0.35);
+  border-radius: 14px;
+}
+.VPNavBar .VPSwitchAppearance {
+  background-color: rgba(27, 15, 51, 0.35);
+}
+.VPNavBarHamburger .top,
+.VPNavBarHamburger .middle,
+.VPNavBarHamburger .bottom {
+  background-color: #f3eaff;
+}
+
+/* Chunky yellow buttons, like PLAY. */
+.VPButton {
+  border-radius: 14px !important;
+  transition:
+    transform 0.1s,
+    box-shadow 0.1s,
+    background 0.2s;
+}
+.VPButton.brand {
+  box-shadow: 0 5px 0 var(--hb-yellow-shadow);
+}
+.VPButton.alt {
+  border: 2px solid var(--hb-edge);
+  box-shadow: 0 5px 0 var(--hb-ink);
+}
+.VPButton:active {
+  transform: translateY(3px);
+  box-shadow: 0 2px 0 var(--hb-yellow-shadow);
+}
+
+/* Cards: rounded plum tiles that light up yellow, like the lobby promos. */
+.VPFeature,
+.vp-doc .custom-block,
+.vp-doc div[class*="language-"],
+.VPLocalSearchBox .shell {
+  border-radius: 14px !important;
+}
+.VPFeature {
+  border: 2px solid var(--vp-c-divider);
+  transition:
+    border-color 0.2s,
+    background 0.2s;
+}
+.dark .VPFeature {
+  background: var(--hb-plum);
+  border-color: var(--hb-edge);
+}
+.VPFeature.link:hover {
+  border-color: var(--hb-yellow);
+}
+.dark .VPFeature.link:hover {
+  background: var(--hb-plum-2);
+}
+.VPFeature .icon {
+  border-radius: 12px;
+  background: var(--vp-c-brand-soft);
+}
+.dark .vp-doc div[class*="language-"] {
+  border: 2px solid var(--hb-ink);
+}
+
+/* Links: underline in brand colour, bolder text. */
+.vp-doc a {
+  font-weight: 800;
+  text-underline-offset: 3px;
+}
+
+/* Sidebar active item pops in yellow on the night background. */
+.VPSidebarItem.is-active > .item .text {
+  font-weight: 800;
+}
+.dark .VPSidebar {
+  background-color: #160b2b;
+}
+
+::selection {
+  background: var(--hb-yellow);
+  color: var(--hb-night);
+}
+
+.dark {
+  --vp-button-alt-bg: var(--hb-plum);
+  --vp-button-alt-hover-bg: var(--hb-plum-2);
+  --vp-button-alt-active-bg: var(--hb-plum-2);
+  --vp-button-alt-text: #f3eaff;
+  --vp-button-alt-hover-text: #ffffff;
+  --vp-custom-block-tip-bg: var(--hb-plum);
+  --vp-custom-block-info-bg: var(--hb-plum);
+  --vp-custom-block-details-bg: var(--hb-plum);
+}
+.dark .vp-doc .custom-block.tip,
+.dark .vp-doc .custom-block.info,
+.dark .vp-doc .custom-block.details {
+  border: 2px solid var(--hb-edge);
+}
+.vp-doc .custom-block .custom-block-title {
+  font-family: var(--hb-display);
+  font-weight: 400;
+  letter-spacing: 0.5px;
 }

@@ -20,8 +20,9 @@ const { frontmatter } = useData();
 .page-title h1 {
   font-size: 32px;
   line-height: 40px;
-  letter-spacing: -0.02em;
-  font-weight: 700;
+  font-family: var(--hb-display);
+  font-weight: 400;
+  letter-spacing: 0.5px;
 }
 .page-title p {
   margin: 8px 0 0;
