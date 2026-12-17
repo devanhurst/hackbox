@@ -76,7 +76,7 @@ const mounted = ref(false);
 // during setup would make the first client render disagree with that HTML.
 onMounted(() => {
   mounted.value = true;
-  setBrowserChrome({ page: "#1b0f33", top: "#7c2fec" });
+  setBrowserChrome("#7c2fec");
   state.roomCode = (route.query.room as string | undefined)?.slice(0, 4) || getRoomCode();
   state.userName = getUserName();
   updateTwitchData();

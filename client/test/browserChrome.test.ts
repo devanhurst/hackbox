@@ -10,29 +10,32 @@ afterEach(() => {
 });
 
 describe("setBrowserChrome", () => {
-  it("colours the page behind the app and the theme-color tag", () => {
-    setBrowserChrome({ page: "#1b0f33", top: "#7c2fec" });
+  it("gives the page background and the theme-color tag the header colour", () => {
+    setBrowserChrome("#7c2fec");
 
-    expect(document.documentElement.style.backgroundColor).toBe("rgb(27, 15, 51)");
+    expect(document.documentElement.style.backgroundColor).toBe("rgb(124, 47, 236)");
     expect(themeColor()).toBe("#7c2fec");
   });
 
-  it("updates an existing theme-color tag instead of adding another", () => {
+  it("follows the header when a game changes its colour", () => {
     const meta = document.createElement("meta");
     meta.name = "theme-color";
     meta.content = "#000000";
     document.head.appendChild(meta);
 
-    setBrowserChrome({ page: "black", top: "red" });
+    setBrowserChrome("#7c2fec");
+    setBrowserChrome("red");
 
     expect(document.querySelectorAll('meta[name="theme-color"]')).toHaveLength(1);
     expect(themeColor()).toBe("red");
+    expect(document.documentElement.style.backgroundColor).toBe("red");
   });
 
-  it("leaves the page colour alone when a game's background isn't a colour", () => {
-    setBrowserChrome({ page: "#1b0f33", top: "#7c2fec" });
-    setBrowserChrome({ page: "url(stars.png) center", top: "#7c2fec" });
+  it("keeps the last colour when a header background isn't a colour", () => {
+    setBrowserChrome("#7c2fec");
+    setBrowserChrome("linear-gradient(red, blue)");
 
-    expect(document.documentElement.style.backgroundColor).toBe("rgb(27, 15, 51)");
+    expect(document.documentElement.style.backgroundColor).toBe("rgb(124, 47, 236)");
+    expect(themeColor()).toBe("#7c2fec");
   });
 });

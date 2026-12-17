@@ -12,12 +12,9 @@ const router = useRouter();
 const { socket, state } = initializePlayerSocket(router);
 provide("socket", socket);
 
-// Match the browser's own bars to the game's colours as its theme changes.
+// The browser's own bars follow the header colour, live, as a game changes it.
 watchEffect(() => {
-  setBrowserChrome({
-    page: state.theme.main.background || "black",
-    top: state.theme.header.background || "black",
-  });
+  setBrowserChrome(state.theme.header.background || "black");
 });
 document.addEventListener("contextmenu", (event) => event.preventDefault());
 
