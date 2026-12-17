@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { provide } from "vue";
+import { provide, watchEffect } from "vue";
 import initializePlayerSocket from "@/lib/sockets/playerSocket";
 import { onBeforeRouteLeave, useRouter } from "vue-router";
+import { setBrowserChrome } from "@/lib/browserChrome";
 
 const props = defineProps({
   windowHeight: String,
@@ -10,6 +11,11 @@ const props = defineProps({
 const router = useRouter();
 const { socket, state } = initializePlayerSocket(router);
 provide("socket", socket);
+
+// The browser's own bars follow the header colour, live, as a game changes it.
+watchEffect(() => {
+  setBrowserChrome(state.theme.header.background || "black");
+});
 document.addEventListener("contextmenu", (event) => event.preventDefault());
 
 onBeforeRouteLeave(() => {

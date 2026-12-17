@@ -15,6 +15,7 @@ import config from "@/config";
 import LobbyPromos from "@/components/LobbyPromos.vue";
 import LobbyFooter from "@/components/LobbyFooter.vue";
 import { getRoom } from "@/lib/getRoom";
+import { setBrowserChrome } from "@/lib/browserChrome";
 import type { FindRoomResponse } from "@/types";
 
 interface TwitchData {
@@ -75,6 +76,7 @@ const mounted = ref(false);
 // during setup would make the first client render disagree with that HTML.
 onMounted(() => {
   mounted.value = true;
+  setBrowserChrome("#7c2fec");
   state.roomCode = (route.query.room as string | undefined)?.slice(0, 4) || getRoomCode();
   state.userName = getUserName();
   updateTwitchData();
