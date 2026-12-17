@@ -120,7 +120,7 @@ deleted.
 `api/src/index.ts` is a Hono app with `basePath("/api")`:
 
 - `POST /api/rooms` `{ hostId, twitchRequired? }` → `{ ok, roomCode }`. Allocates
-  a code by generating one and asking the relay DO to `init`; a `409` means the
+  a code by generating one (redrawing any that contain a fragment from `api/src/roomCodeBlocklist.ts`) and asking the relay DO to `init`; a `409` means the
   code is taken, so it retries (up to 8 attempts). **No shared registry, no D1
   for allocation** — the DO's own existence is the source of truth.
 - `GET /api/rooms/:roomCode` → `{ exists, twitchRequired }` (closed rooms are
