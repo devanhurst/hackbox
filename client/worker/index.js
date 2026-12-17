@@ -5,10 +5,19 @@ const BUILD_ASSET_PREFIX = "/assets/";
 // html_handling); index.html is the prerendered lobby, so it can't be the
 // fallback for app routes like /play.
 const SPA_SHELL_PATH = "/200";
+// AI tools look for llms.txt at a site's root; the docs build writes it (and
+// llms-full.txt) under /docs, which the docs Worker serves.
+const DOCS_REDIRECTS = new Map([
+  ["/llms.txt", "/docs/llms.txt"],
+  ["/llms-full.txt", "/docs/llms-full.txt"],
+]);
 
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    const redirect = DOCS_REDIRECTS.get(url.pathname);
+    if (redirect) return Response.redirect(new URL(redirect, url), 301);
+
     const res = await env.ASSETS.fetch(request);
     if (res.status !== 404) return res;
 

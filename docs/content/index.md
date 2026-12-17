@@ -12,6 +12,9 @@ hero:
       text: Build a game
       link: /basics/getting-started
     - theme: alt
+      text: Build with AI
+      link: /basics/build-with-ai
+    - theme: alt
       text: Browse games
       link: /games/
 features:

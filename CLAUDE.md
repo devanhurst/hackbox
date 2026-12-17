@@ -28,7 +28,7 @@ and (for the live path) no managed database.
 | `admin/` | `hackbox-admin` | A Nuxt 3 admin dashboard (Access-protected) reading room/member history from D1 + live presence from the relay. |
 | `db/` | — | The Cloudflare **D1** schema (`schema.sql`) — permanent room/member history. |
 | `sdk/` | — | The public **JavaScript SDK** for hosts: `@hackbox/host` (core) + `@hackbox/react`, `@hackbox/vue`, `@hackbox/svelte` adapters. npm packages, not Workers. |
-| `docs/` | — | The public docs site (VitePress, hackbox.ca/docs). Pages under `docs/content/`; the sidebar is listed in `docs/.vitepress/config.mts`. |
+| `docs/` | — | The public docs site (VitePress, hackbox.ca/docs). Pages under `docs/content/`; the sidebar order is `docs/.vitepress/sections.mjs`. The build also writes plain-markdown copies for AI tools (`llms.txt`, `llms-full.txt`, a `.md` per page) via `docs/.vitepress/llms.mjs`; the single-file starter game is `docs/content/public/starter.html`. |
 
 ### Routing — apex path prefixes, not subdomains
 

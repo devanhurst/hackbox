@@ -1,0 +1,195 @@
+<!doctype html>
+<!--
+  A complete Hackbox game in one file: a quick-fire quiz.
+
+  Open this file in a browser and it becomes the big screen: it creates a room
+  and shows the code. Players join on their phones at hackbox.ca with that code,
+  answer each question on their phone, and score points for right answers.
+
+  No install or build step. The SDK comes from a CDN, and Hackbox hosts the
+  networking, so there's no server to run. Docs: https://hackbox.ca/docs
+  (for AI tools: https://hackbox.ca/docs/llms-full.txt).
+
+  To make it your own, start with QUESTIONS and playRound().
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Quick-fire quiz · Hackbox</title>
+    <style>
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        font-family: system-ui, sans-serif;
+        background: #1e1b4b;
+        color: #f5f3ff;
+        text-align: center;
+      }
+      main {
+        max-width: 40rem;
+        padding: 2rem;
+      }
+      #code {
+        margin: 0.25rem 0 1rem;
+        font-size: 6rem;
+        letter-spacing: 0.15em;
+      }
+      a {
+        color: #c4b5fd;
+      }
+      ul {
+        padding: 0;
+        list-style: none;
+      }
+      li {
+        margin: 0.25rem 0;
+        font-size: 1.25rem;
+      }
+      .offline {
+        opacity: 0.4;
+      }
+      button {
+        margin-top: 1.5rem;
+        padding: 0.75rem 2rem;
+        border: 0;
+        border-radius: 0.5rem;
+        font-size: 1.25rem;
+        background: #8b5cf6;
+        color: white;
+        cursor: pointer;
+      }
+      button:disabled {
+        opacity: 0.4;
+        cursor: default;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <p>Join at <strong>hackbox.ca</strong> with code</p>
+      <h1 id="code">····</h1>
+      <p><a id="join" target="_blank">Or open a player in a new tab</a></p>
+      <h2 id="status">Waiting for players…</h2>
+      <ul id="scores"></ul>
+      <button id="start" disabled>Start</button>
+    </main>
+
+    <script type="module">
+      // Pin a version range so an SDK update can't change your game under you.
+      import {
+        createRoom,
+        Choices,
+        Text,
+      } from "https://cdn.jsdelivr.net/npm/@hackbox/host@0.1/+esm";
+
+      const QUESTIONS = [
+        {
+          text: "Which planet is the **Red Planet**?",
+          choices: ["Venus", "Mars", "Jupiter"],
+          answer: "Mars",
+        },
+        { text: "How many legs does a spider have?", choices: ["6", "8", "10"], answer: "8" },
+        {
+          text: "What's the largest ocean on Earth?",
+          choices: ["Atlantic", "Indian", "Pacific"],
+          answer: "Pacific",
+        },
+      ];
+      const SECONDS_PER_QUESTION = 15;
+
+      const $ = (id) => document.getElementById(id);
+      const scores = new Map(); // player id -> points
+
+      // `resume` keeps the same room across page reloads, so players stay
+      // connected while you edit this file. `defaults` apply to every screen.
+      const room = await createRoom({ resume: true, defaults: { header: "Quick-fire quiz" } });
+      $("code").textContent = room.code;
+      $("join").href = room.joinUrl;
+
+      // Everyone who joins waits on a lobby screen until the game starts.
+      const lobby = { components: [Text({ text: "You're in! Watch the big screen." })] };
+      room.on("join", (player) => room.show(player, lobby));
+      room.on("roster", renderScores);
+      room.on("error", (error) => ($("status").textContent = `Room ended: ${error.message}`));
+
+      $("start").addEventListener("click", async () => {
+        $("start").disabled = true;
+        scores.clear();
+        for (const [index, question] of QUESTIONS.entries()) {
+          await playRound(question, index + 1);
+        }
+        const [winner] = ranked();
+        $("status").textContent = winner ? `${winner.name} wins!` : "Game over";
+        room.show(room.everyone(), (player) => ({
+          header: "Game over",
+          components: [Text({ text: `You scored **${scores.get(player.id) ?? 0}**.` })],
+        }));
+        $("start").textContent = "Play again";
+        $("start").disabled = false;
+      });
+
+      async function playRound(question, number) {
+        $("status").textContent = `Question ${number}: ${question.text.replaceAll("**", "")}`;
+
+        // collect() shows the question to everyone online, confirms each
+        // answer as it arrives, and resolves when all have answered or time runs out.
+        const { responses } = await room.collect({
+          event: "answer",
+          timeoutMs: SECONDS_PER_QUESTION * 1000,
+          screen: {
+            header: `Question ${number}`,
+            components: [
+              Text({ text: question.text }),
+              Choices({
+                event: "answer",
+                choices: question.choices.map((choice) => ({ label: choice, value: choice })),
+              }),
+            ],
+          },
+          acknowledge: (response) => ({
+            components: [Text({ text: `Locked in: **${response.value}**` })],
+          }),
+        });
+
+        // Faster right answers score more: 100 points, minus a little per second.
+        for (const { player, value, ms } of responses) {
+          if (value !== question.answer) continue;
+          const points = Math.max(10, 100 - Math.floor((ms ?? 0) / 1000) * 5);
+          scores.set(player.id, (scores.get(player.id) ?? 0) + points);
+        }
+        renderScores();
+
+        room.show(room.everyone(), (player) => ({
+          components: [
+            Text({ text: `The answer was **${question.answer}**.` }),
+            Text({ text: `Your score: **${scores.get(player.id) ?? 0}**` }),
+          ],
+        }));
+        await new Promise((resolve) => setTimeout(resolve, 3000));
+      }
+
+      function ranked() {
+        return room.everyone().sort((a, b) => (scores.get(b.id) ?? 0) - (scores.get(a.id) ?? 0));
+      }
+
+      function renderScores() {
+        const players = ranked();
+        $("scores").replaceChildren(
+          ...players.map((player) => {
+            const item = document.createElement("li");
+            item.textContent = `${player.name}: ${scores.get(player.id) ?? 0}`;
+            if (!player.online) item.className = "offline";
+            return item;
+          }),
+        );
+        if ($("start").textContent === "Start") $("start").disabled = room.online().length === 0;
+        if (players.length > 0 && $("status").textContent.startsWith("Waiting")) {
+          $("status").textContent = "Players";
+        }
+      }
+    </script>
+  </body>
+</html>

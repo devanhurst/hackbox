@@ -1,38 +1,12 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { defineConfig } from "vitepress";
+import { writeLlmsFiles } from "./llms.mjs";
+import { sections } from "./sections.mjs";
 
 const SITE = "https://hackbox.ca/docs";
 const DESCRIPTION =
   "Hackbox is a real-time multiplayer platform and developer SDK for building interactive, host-driven experiences where players use their mobile devices as live controllers. Bring your own WebSocket-compatible host and Hackbox handles the realtime sync.";
-
-// Sidebar: one group per content folder, in reading order. Page titles come
-// from each page's frontmatter so they're written in one place.
-const sections: { text: string; dir: string; pages: string[] }[] = [
-  { text: "Getting started", dir: "basics", pages: ["getting-started", "concepts"] },
-  {
-    text: "Components",
-    dir: "components",
-    pages: ["overview", "text", "button", "buzzer", "text-input", "choices", "sort", "range"],
-  },
-  {
-    text: "Advanced topics",
-    dir: "advanced",
-    pages: ["theming", "presets", "twitch", "errors-and-lifecycle", "best-practices"],
-  },
-  { text: "Tutorials & Playground", dir: "tutorials", pages: ["trivia-walkthrough", "playground"] },
-  {
-    text: "Unity SDK",
-    dir: "unity-sdk",
-    pages: ["getting-started", "players-and-messages", "screens", "lifecycle"],
-  },
-  {
-    text: "JavaScript SDK",
-    dir: "javascript-sdk",
-    pages: ["getting-started", "screens-and-rounds", "frameworks", "lifecycle", "testing"],
-  },
-  { text: "Games", dir: "games", pages: ["index", "list-your-game"] },
-];
 
 function pageTitle(dir: string, page: string): string {
   const source = readFileSync(resolve(__dirname, "../content", dir, `${page}.md`), "utf8");
@@ -65,6 +39,10 @@ export default defineConfig({
   cleanUrls: true,
   lastUpdated: false,
   sitemap: { hostname: `${SITE}/` },
+  // Plain-markdown copies of the docs for AI coding tools: llms.txt (an
+  // index), llms-full.txt (every page in one file) and a .md beside each page.
+  buildEnd: ({ outDir, srcDir }) =>
+    writeLlmsFiles({ outDir, contentDir: srcDir, site: SITE, description: DESCRIPTION }),
   head: [
     ["meta", { name: "theme-color", content: "#6d28d9" }],
     ["meta", { property: "og:site_name", content: "Hackbox" }],

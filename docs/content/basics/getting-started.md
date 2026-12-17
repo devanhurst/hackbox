@@ -13,6 +13,10 @@ Building in **Unity**? The [Unity SDK](/unity-sdk/getting-started) wraps this pr
 Building in **JavaScript or TypeScript**? The [JavaScript SDK](/javascript-sdk/getting-started) handles rooms, reconnecting, players and rounds for you, with bindings for React, Vue and Svelte.
 :::
 
+::: tip Using an AI coding tool?
+[Build with AI](/basics/build-with-ai) has a prompt to paste, a single-file starter game, and these docs as plain markdown for your tool to read.
+:::
+
 Want the bigger picture first? Read [Core concepts](/basics/concepts) for the mental model. Otherwise, dive in.
 
 ## 1. Create a room
