@@ -225,7 +225,7 @@ const state = reactive({
   min-width: 300px;
   max-width: 350px;
   align-items: center;
-  font-size: 30px;
+  font-size: 28px;
   font-weight: bold;
 }
 
