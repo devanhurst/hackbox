@@ -286,9 +286,6 @@ const state = reactive({
 .lobby-main {
   display: flex;
   flex-direction: column;
-  /* Centred when it fits; when it's taller than the screen the auto margins
-     drop to zero, so the top stays reachable instead of being cut off. */
-  margin-block: auto;
   width: 100%;
   min-width: 300px;
   max-width: 350px;
