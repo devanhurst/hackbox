@@ -6,10 +6,6 @@ const version = __APP_VERSION__;
 <template>
   <footer class="lobby-footer">
     <a class="lobby-footer--logo" href="/docs/">hackbox</a>
-    <nav class="lobby-footer--links" aria-label="Hackbox links">
-      <a href="/docs/">Docs</a>
-      <a href="https://github.com/devanhurst/hackbox" target="_blank" rel="noopener">GitHub</a>
-    </nav>
     <span class="lobby-footer--version">{{ version }}</span>
   </footer>
 </template>
@@ -33,17 +29,6 @@ const version = __APP_VERSION__;
   text-decoration: none;
 }
 
-.lobby-footer--links {
-  display: flex;
-  gap: 16px;
-}
-
-.lobby-footer--links a {
-  color: #f3eaff;
-  text-decoration: none;
-}
-
-.lobby-footer--links a:hover,
 .lobby-footer--logo:hover {
   text-decoration: underline;
 }

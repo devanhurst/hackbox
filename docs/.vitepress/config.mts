@@ -82,7 +82,10 @@ export default defineConfig({
       "/games/": sidebarGroups(sections.filter(({ dir }) => dir === "games")),
       "/": sidebarGroups(sections.filter(({ dir }) => dir !== "games")),
     },
-    socialLinks: [{ icon: "github", link: "https://github.com/devanhurst/hackbox" }],
+    socialLinks: [
+      { icon: "github", link: "https://github.com/devanhurst/hackbox" },
+      { icon: "discord", link: "https://discord.gg/skns6YEavV" },
+    ],
     search: { provider: "local" },
     editLink: {
       pattern: "https://github.com/devanhurst/hackbox/edit/main/docs/content/:path",

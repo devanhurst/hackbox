@@ -24,11 +24,11 @@ describe("lobby promos", () => {
 });
 
 describe("lobby footer", () => {
-  it("shows docs and GitHub links and the build version", () => {
+  it("shows the logo and build version, with no separate link row", () => {
     const footer = mount(LobbyFooter);
 
-    expect(footer.find('a[href="/docs/"]').exists()).toBe(true);
-    expect(footer.find('a[href="https://github.com/devanhurst/hackbox"]').exists()).toBe(true);
+    expect(footer.find("nav").exists()).toBe(false);
+    expect(footer.find('a[href="https://github.com/devanhurst/hackbox"]').exists()).toBe(false);
     expect(footer.text()).toContain("test");
   });
 });
