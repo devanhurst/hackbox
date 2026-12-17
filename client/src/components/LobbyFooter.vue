@@ -22,14 +22,14 @@ const version = __APP_VERSION__;
   gap: 8px;
   margin-top: 40px;
   padding-bottom: 24px;
-  color: #8a8199;
+  color: #a99cc4;
   font-size: 12px;
 }
 
 .lobby-footer--logo {
   font-family: "Fredoka One", "Helvetica", "sans-serif";
-  font-size: 22px;
-  color: #7c2fec;
+  font-size: 24px;
+  color: #ffd23f;
   text-decoration: none;
 }
 
@@ -39,7 +39,7 @@ const version = __APP_VERSION__;
 }
 
 .lobby-footer--links a {
-  color: #dddddd;
+  color: #f3eaff;
   text-decoration: none;
 }
 

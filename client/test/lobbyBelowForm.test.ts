@@ -4,22 +4,22 @@ import LobbyFooter from "../src/components/LobbyFooter.vue";
 import LobbyPromos from "../src/components/LobbyPromos.vue";
 
 describe("lobby promos", () => {
-  it("links to Millionaire, Build with AI and the games page", () => {
+  it("links to the build guide and the games page, in the same tab", () => {
     const links = mount(LobbyPromos).findAll("a");
 
     expect(links.map((a) => a.attributes("href"))).toEqual([
-      "https://millionaire.devdev.ca",
-      "/docs/basics/build-with-ai",
+      "/docs/basics/getting-started",
       "/docs/games/",
     ]);
+    for (const a of links) expect(a.attributes("target")).toBeUndefined();
   });
 
-  it("opens only external links in a new tab", () => {
-    const [external, ...internal] = mount(LobbyPromos).findAll("a");
+  it("says Build a game without mentioning AI", () => {
+    const text = mount(LobbyPromos).text();
 
-    expect(external.attributes("target")).toBe("_blank");
-    expect(external.attributes("rel")).toBe("noopener");
-    for (const a of internal) expect(a.attributes("target")).toBeUndefined();
+    expect(text).toContain("Build a game");
+    expect(text).not.toMatch(/\bAI\b/);
+    expect(text).not.toContain("Millionaire");
   });
 });
 

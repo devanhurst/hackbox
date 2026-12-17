@@ -6,20 +6,13 @@ export interface LobbyPromo {
   title: string;
   text: string;
   href: string;
-  external?: boolean;
 }
 
 const promos: LobbyPromo[] = [
   {
-    title: "Play Millionaire",
-    text: "The game show, with Fastest Finger First and Ask the Audience on your phone.",
-    href: "https://millionaire.devdev.ca",
-    external: true,
-  },
-  {
-    title: "Build a game with AI",
-    text: "Point Claude, Cursor or Copilot at Hackbox and have a party game in minutes.",
-    href: "/docs/basics/build-with-ai",
+    title: "Build a game",
+    text: "Make your own party game that players join from their phones.",
+    href: "/docs/basics/getting-started",
   },
   {
     title: "See all games",
@@ -32,12 +25,7 @@ const promos: LobbyPromo[] = [
 <template>
   <ul class="lobby-promos" aria-label="More from Hackbox">
     <li v-for="promo in promos" :key="promo.href">
-      <a
-        class="lobby-promo"
-        :href="promo.href"
-        :target="promo.external ? '_blank' : undefined"
-        :rel="promo.external ? 'noopener' : undefined"
-      >
+      <a class="lobby-promo" :href="promo.href">
         <span class="lobby-promo--title">{{ promo.title }}</span>
         <span class="lobby-promo--text">{{ promo.text }}</span>
       </a>
@@ -49,7 +37,7 @@ const promos: LobbyPromo[] = [
 .lobby-promos {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
   list-style: none;
   margin: 36px 20px 0;
   padding: 0;
@@ -60,10 +48,9 @@ const promos: LobbyPromo[] = [
   flex-direction: column;
   gap: 4px;
   padding: 14px 16px;
-  border-radius: 8px;
-  border: 1px solid #3a2560;
-  background: #1e1236;
-  color: #dddddd;
+  border-radius: 14px;
+  border: 2px solid #4a2d8a;
+  background: #2a1854;
   text-decoration: none;
   transition:
     background 0.2s,
@@ -72,19 +59,19 @@ const promos: LobbyPromo[] = [
 
 .lobby-promo:hover,
 .lobby-promo:focus-visible {
-  background: #2a1a4a;
-  border-color: #7c2fec;
+  background: #33206a;
+  border-color: #ffd23f;
 }
 
 .lobby-promo--title {
   font-family: "Fredoka One", "Helvetica", "sans-serif";
-  font-size: 18px;
+  font-size: 19px;
   color: white;
 }
 
 .lobby-promo--text {
   font-size: 13px;
   line-height: 1.35;
-  color: #b9b0c9;
+  color: #cbbbe8;
 }
 </style>

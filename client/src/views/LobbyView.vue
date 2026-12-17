@@ -196,20 +196,21 @@ const state = reactive({
 </template>
 
 <style scoped>
-@import url("https://fonts.googleapis.com/css2?family=Fredoka+One&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Fredoka+One&family=Nunito:wght@400;600;800&display=swap");
 
 .lobby-wrapper {
   display: flex;
   flex-direction: column;
-  background-color: #120a20;
+  background-color: #1b0f33;
+  font-family: "Nunito", "Helvetica", "sans-serif";
   height: v-bind("props.windowHeight");
 }
 
 .lobby-nav--wrapper {
   display: flex;
   justify-content: center;
-  min-height: 50px;
-  max-height: 50px;
+  min-height: 54px;
+  max-height: 54px;
   color: white;
   background: #7c2fec;
 }
@@ -221,7 +222,7 @@ const state = reactive({
   min-width: 300px;
   max-width: 350px;
   align-items: center;
-  font-size: 28px;
+  font-size: 30px;
   font-weight: bold;
 }
 
@@ -290,43 +291,50 @@ const state = reactive({
 }
 
 label {
+  font-family: "Fredoka One", "Helvetica", "sans-serif";
   font-size: 18px;
-  margin-left: 8px;
-  margin-bottom: 6px;
-  font-weight: 800;
-  color: #dddddd;
+  margin-left: 4px;
+  margin-bottom: 8px;
+  letter-spacing: 0.5px;
+  color: #f3eaff;
 }
 
 .lobby-text-input {
-  border: 0;
-  font-size: 18px;
-  background: #dddddd;
-  padding: 10px;
-  border-radius: 5px;
+  border: 2px solid #3b2470;
+  font-family: inherit;
+  font-size: 20px;
+  color: #1b0f33;
+  background: #ffffff;
+  padding: 12px 14px;
+  border-radius: 14px;
   font-weight: 800;
   text-transform: uppercase;
 }
 
 button {
   border: 0;
-  border-radius: 5px;
-  margin-top: 20px;
-  font-size: 20px;
-  font-weight: 800;
-  margin-inline: 40px;
-  padding: 20px;
-  color: white;
-  background: #7c2fec;
+  border-radius: 14px;
+  margin-top: 26px;
+  font-family: "Fredoka One", "Helvetica", "sans-serif";
+  font-size: 24px;
+  letter-spacing: 1px;
+  margin-inline: 20px;
+  padding: 18px;
+  color: #1b0f33;
+  background: #ffd23f;
+  box-shadow: 0 5px 0 #c99a00;
   opacity: 0.9;
   transition:
     color 0.2s,
     background 0.2s,
+    box-shadow 0.2s,
     opacity 0.2s;
 }
 
 button:disabled {
-  color: #777777;
-  background: #eeeeee;
+  color: #8a7fa3;
+  background: #3b2470;
+  box-shadow: 0 5px 0 #2a1854;
 }
 
 button:hover {
