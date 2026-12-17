@@ -12,6 +12,8 @@ import {
   deleteTwitchAccessToken,
 } from "@/lib/browserStorage";
 import config from "@/config";
+import LobbyPromos from "@/components/LobbyPromos.vue";
+import LobbyFooter from "@/components/LobbyFooter.vue";
 import { getRoom } from "@/lib/getRoom";
 import type { FindRoomResponse } from "@/types";
 
@@ -186,9 +188,8 @@ const state = reactive({
 
         <button @click="joinGame" :disabled="!canJoin">PLAY</button>
 
-        <a class="host-link" href="https://hackbox.ca/docs" target="_blank" rel="noopener">
-          Host a game
-        </a>
+        <LobbyPromos />
+        <LobbyFooter />
       </div>
     </section>
   </div>
@@ -334,14 +335,5 @@ button:hover {
 
 button:hover:not(:disabled) {
   opacity: 1;
-}
-
-.host-link {
-  display: flex;
-  justify-content: center;
-  margin-top: 30px;
-  color: #ddd;
-  font-size: 12px;
-  text-decoration: none;
 }
 </style>

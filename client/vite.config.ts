@@ -19,6 +19,10 @@ export default defineConfig(({ isSsrBuild }) => {
         }),
     ],
     build: { copyPublicDir: !isSsrBuild },
+    define: {
+      // Workers Builds sets WORKERS_CI_COMMIT_SHA; shown in the lobby footer.
+      __APP_VERSION__: JSON.stringify((process.env.WORKERS_CI_COMMIT_SHA || "dev").slice(0, 7)),
+    },
     resolve: {
       alias: {
         "@": fileURLToPath(new URL("./src", import.meta.url)),
