@@ -8,7 +8,6 @@ const version = __APP_VERSION__;
     <a class="lobby-footer--logo" href="/docs/">hackbox</a>
     <nav class="lobby-footer--links" aria-label="Hackbox links">
       <a href="/docs/">Docs</a>
-      <a href="https://github.com/devanhurst/hackbox" target="_blank" rel="noopener">GitHub</a>
     </nav>
     <span class="lobby-footer--version">{{ version }}</span>
   </footer>
