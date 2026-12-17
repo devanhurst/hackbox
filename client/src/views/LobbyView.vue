@@ -190,7 +190,6 @@ const state = reactive({
 
         <button @click="joinGame" :disabled="!canJoin">PLAY</button>
 
-
         <LobbyPromos />
         <LobbyFooter />
       </div>
