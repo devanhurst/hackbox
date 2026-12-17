@@ -7,6 +7,7 @@ import { defineConfig } from "vitest/config";
 // player UI is a browser SPA, so tests run in jsdom with @vue/test-utils.
 export default defineConfig({
   plugins: [vue()],
+  define: { __APP_VERSION__: JSON.stringify("test") },
   resolve: {
     alias: {
       "@": fileURLToPath(new URL("./src", import.meta.url)),
