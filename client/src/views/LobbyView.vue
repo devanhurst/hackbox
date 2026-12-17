@@ -212,8 +212,8 @@ const state = reactive({
   flex-shrink: 0;
   display: flex;
   justify-content: center;
-  min-height: 54px;
-  max-height: 54px;
+  min-height: 50px;
+  max-height: 50px;
   color: white;
   background: #7c2fec;
 }
