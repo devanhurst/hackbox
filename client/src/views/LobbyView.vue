@@ -190,7 +190,6 @@ const state = reactive({
 
         <button @click="joinGame" :disabled="!canJoin">PLAY</button>
 
-        <hr class="lobby-divider" />
 
         <LobbyPromos />
         <LobbyFooter />
@@ -340,12 +339,6 @@ button {
     background 0.2s,
     box-shadow 0.2s,
     opacity 0.2s;
-}
-
-.lobby-divider {
-  margin: 32px 20px 0;
-  border: 0;
-  border-top: 2px solid #3b2470;
 }
 
 button:disabled {
