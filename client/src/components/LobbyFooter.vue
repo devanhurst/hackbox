@@ -5,7 +5,6 @@ const version = __APP_VERSION__;
 
 <template>
   <footer class="lobby-footer">
-    <a class="lobby-footer--logo" href="/docs/">hackbox</a>
     <span class="lobby-footer--version">{{ version }}</span>
   </footer>
 </template>
@@ -20,17 +19,6 @@ const version = __APP_VERSION__;
   padding-bottom: 24px;
   color: #a99cc4;
   font-size: 12px;
-}
-
-.lobby-footer--logo {
-  font-family: "Fredoka One", "Helvetica", "sans-serif";
-  font-size: 24px;
-  color: #ffd23f;
-  text-decoration: none;
-}
-
-.lobby-footer--logo:hover {
-  text-decoration: underline;
 }
 
 .lobby-footer--version {
