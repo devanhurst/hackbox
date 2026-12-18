@@ -6,6 +6,10 @@ here — it stays in the relay's `Room` Durable Objects. D1 is only the durable
 record of which rooms have existed and who joined them (the jparty split: live
 state in DOs, durable records in D1).
 
+Long-term usage metrics (rooms created, players joined) are anonymous
+counters in Workers Analytics Engine (`relay/src/metrics.ts`), not this
+database.
+
 - **Schema:** [`schema.sql`](./schema.sql) — `rooms`, `members`, and the
   relay's batched `messages` log (purged after 90 days by the relay's daily cron).
 - **Long-term activity:** each `rooms` row carries a small rollup that outlives

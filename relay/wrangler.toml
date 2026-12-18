@@ -55,6 +55,14 @@ database_id = "a49f51a3-4b43-4f2c-8dc5-2220d9f58df9"
 [triggers]
 crons = ["0 4 * * *"]
 
+# Long-term usage counters (src/metrics.ts): rooms created, players joined,
+# player inputs, rooms ended. No identifiers, only counts. Analytics Engine
+# keeps them for three months; the dataset is created on the first write.
+# Production only — the [previews] block leaves it out, so Previews don't count.
+[[analytics_engine_datasets]]
+binding = "METRICS"
+dataset = "hackbox_metrics"
+
 # TWITCH_CLIENT_ID is the relay's Twitch app id, used as the `Client-Id` header
 # when validating members' OAuth tokens. It is a *public* identifier (already
 # exposed in the browser), so it lives here as a plaintext var rather than a
@@ -68,9 +76,9 @@ TWITCH_CLIENT_ID = "qlfz8nlzzkq20jhl1xuawhza5xa3fm"
 
 # Worker Previews: each branch gets its own relay Preview with its own Durable
 # Object namespace. Previews inherit no vars or bindings, so each is restated;
-# they share the production database. Routes and the cron trigger stay
-# production-only. ADMIN_SECRET is a secret on the Previews base config, the
-# same value as the admin's:
+# they share the production database. Routes, the cron trigger and the
+# METRICS dataset stay production-only. ADMIN_SECRET is a secret on the
+# Previews base config, the same value as the admin's:
 #   npx wrangler preview base-config secret put ADMIN_SECRET
 [previews.vars]
 ENVIRONMENT = "preview"

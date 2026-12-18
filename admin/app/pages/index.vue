@@ -77,6 +77,11 @@ const shownGranularity = computed({
   set: (g: Granularity) => (granularity.value = g),
 });
 const loading = computed(() => status.value === "pending");
+const usage = ref<{ refresh: () => Promise<void> } | null>(null);
+function refreshAll() {
+  refresh();
+  usage.value?.refresh();
+}
 
 const size = computed(() => stats.value?.window.size ?? 3_600_000);
 const isHourly = computed(() => size.value < 86_400_000);
@@ -196,7 +201,7 @@ const retentionNote = computed(() => {
           variant="subtle"
           icon="i-lucide-refresh-cw"
           :loading="loading"
-          @click="refresh()"
+          @click="refreshAll()"
         >
           Refresh
         </UButton>
@@ -363,5 +368,7 @@ const retentionNote = computed(() => {
         </UCard>
       </div>
     </template>
+
+    <UsageCounters ref="usage" class="pt-4" />
   </main>
 </template>

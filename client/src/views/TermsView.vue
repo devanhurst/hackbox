@@ -83,6 +83,10 @@ const ISSUES_URL = "https://github.com/devanhurst/hackbox/issues";
             90 days to help us diagnose bugs and abuse, then deleted automatically.
           </li>
           <li>
+            <strong>Usage counts:</strong> anonymous totals that can't identify you, such as how
+            many rooms were created or how many players joined on a given day.
+          </li>
+          <li>
             <strong>Technical data:</strong> our hosting provider, Cloudflare, processes standard
             network information such as IP addresses to deliver and protect the Service.
           </li>

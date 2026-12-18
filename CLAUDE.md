@@ -106,6 +106,14 @@ storage). Responsibilities:
   rollup (`player_inputs`, `first_/last_activity_at` on each message-log flush
   in `relay/src/messageLog.ts`; `peak_online` on each new high of players
   online at once, also kept in DO storage as `peak`).
+- **Usage counters** (`relay/src/metrics.ts`): one Workers **Analytics
+  Engine** data point per room created, first join, room ended, and
+  message-log flush of player inputs, written to the `hackbox_metrics`
+  dataset (`METRICS` binding, production only — Previews and tests leave it
+  out, so the code treats it as optional). **No identifiers** (room code,
+  user id, name, Twitch data): the Terms (section 5) promise only counts
+  that can't identify anyone. Layout: `index1`/`blob1` = event, `blob2` = dimension,
+  `double1` = count, `double2` = measure. Analytics Engine keeps it 3 months.
 
 Other files: `relay/src/index.ts` (Worker entry — routes `/r/<code>` and
 `/admin/room/<code>` by hand via `getServerByName`), `relay/src/roomState.ts`
@@ -179,6 +187,14 @@ routes live in `admin/server/api/*`:
   at 400, and weekly buckets (from 30 days up to "all time") start on Monday.
   Per-room activity comes from the `rooms` rollup columns, so it isn't bound
   by message retention.
+- `metrics.get.ts` — the overview's **Usage · last 90 days** section
+  (`server/utils/metrics.ts`, `app/components/UsageCounters.vue`): the
+  relay's Analytics Engine counters, read through the **Analytics SQL
+  binding** (`ANALYTICS_SQL`, `[analytics]` in `admin/wrangler.toml`; no API
+  token). Hourly rows are bucketed into the viewer's local days in JS. The
+  binding is production-only and remote-only, so `nuxt dev` reads
+  `admin/wrangler.dev.toml` (DB + RELAY, no `[analytics]`; keep the two in
+  step) and the section says the counters are unavailable.
 - `rooms.get.ts` — the room **listing** (D1, newest first, 50 per page with a
   `before`/`beforeId` cursor), filterable by status, code, players
   (`with`/`multi`/`empty`) and a `from`/`to` created-at window (the overview's
@@ -202,7 +218,9 @@ tail of the activity log (`/admin/room/<code>`). Message-based numbers
 (per-bucket inputs, a room's activity log and summary) only cover the relay's
 90-day message retention; rooms, members and each room's rollup are kept
 forever (the room page falls back to the rollup once its log has expired). Shared helpers in `admin/server/utils/`. `nitro-cloudflare-dev` wires
-the `DB` and `RELAY` bindings into `nuxt dev`.
+the `DB` and `RELAY` bindings into `nuxt dev`
+from `admin/wrangler.dev.toml`. The 90-day usage counters come from
+Analytics Engine (`ANALYTICS_SQL`).
 
 ### SDK (`sdk/`) — the JavaScript host library
 

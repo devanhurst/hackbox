@@ -1,5 +1,6 @@
 import type { D1Database } from "@cloudflare/workers-types";
 import type { H3Event } from "h3";
+import type { AnalyticsSql } from "./metrics";
 import { previewRelay } from "./previewRelay";
 
 // Minimal relay service-binding shape. We deliberately don't use the
@@ -13,6 +14,9 @@ export interface RelayFetcher {
 export interface AdminEnv {
   RELAY: RelayFetcher;
   DB: D1Database;
+  // Reads the relay's Analytics Engine counters (server/utils/metrics.ts).
+  // Production only; the overview says so when it's missing.
+  ANALYTICS_SQL?: AnalyticsSql;
 }
 
 interface WorkerEnv extends Partial<AdminEnv> {

@@ -92,6 +92,8 @@ export class MessageLog {
     // Resolved lazily: settings.id isn't known until settings load, and a revive
     // swaps it. Returns null if the room isn't live.
     private readonly roomId: () => string | null,
+    // Told how many player inputs each successful flush wrote (metrics.ts).
+    private readonly onFlushed?: (playerInputs: number) => void,
   ) {}
 
   async init(): Promise<void> {
@@ -211,6 +213,7 @@ export class MessageLog {
       );
 
       await this.db.batch(statements);
+      this.onFlushed?.(rollup.playerInputs);
 
       this.lastFlushedSeq = entries[entries.length - 1]!.seq;
       await this.ctx.storage.put<LogMeta>(META_KEY, {
