@@ -2,7 +2,7 @@
 import type { MetricsResponse } from "~/types";
 
 // The relay's Analytics Engine counters (server/utils/metrics.ts): the last 90
-// days, past the D1 history's 30. Counts only — nothing here identifies a room
+// days. Counts only — nothing here identifies a room
 // or a player, so it can't drill into the rooms list.
 const apiUrl = useApi();
 const { data, status, refresh } = await useFetch<MetricsResponse>(apiUrl("metrics"), {
@@ -60,8 +60,7 @@ const players = computed(() => {
         Usage · last 90 days
       </h2>
       <p class="text-xs text-muted">
-        Anonymous counters from Analytics Engine, kept for three months — past the 30 days of room
-        history above. Daily, in your time zone.
+        Anonymous counters from Analytics Engine, kept for three months. Daily, in your time zone.
       </p>
     </div>
 

@@ -1,4 +1,4 @@
-// Long-term usage counters, kept apart from the 30-day D1 history in Workers
+// Long-term usage counters, kept apart from the D1 history in Workers
 // Analytics Engine (the METRICS binding; Cloudflare keeps the data for three
 // months). Each call writes one data point, and the admin overview sums them
 // per day.

@@ -656,7 +656,7 @@ export class Room extends Server<Env> {
     }
   }
 
-  // Stamps ended_at; the retention cron deletes the row 30 days later.
+  // Stamps ended_at; the row itself is kept forever (history is permanent).
   private async recordRoomEnded(reason: string) {
     const id = this.settings?.id;
     if (!id) return;

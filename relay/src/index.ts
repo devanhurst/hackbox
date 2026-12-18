@@ -1,6 +1,5 @@
 import { getServerByName } from "partyserver";
 import { Room } from "./main";
-import { purgeExpiredHistory } from "./retention";
 
 export { Room };
 
@@ -9,6 +8,22 @@ interface Env {
   DB: D1Database;
   ENVIRONMENT?: string; // "preview" in Worker Previews
   ADMIN_SECRET?: string; // required for /admin/* in Previews
+}
+
+const MESSAGE_RETENTION_MS = 90 * 24 * 60 * 60 * 1000; // 90 days (also stated in the client's Terms)
+
+// Chunked because D1 has no DELETE ... LIMIT.
+async function purgeOldMessages(db: D1Database): Promise<void> {
+  const cutoff = Date.now() - MESSAGE_RETENTION_MS;
+  for (let i = 0; i < 1000; i++) {
+    const res = await db
+      .prepare(
+        `DELETE FROM messages WHERE id IN (SELECT id FROM messages WHERE timestamp < ? LIMIT 500)`,
+      )
+      .bind(cutoff)
+      .run();
+    if ((res.meta?.changes ?? 0) < 500) break;
+  }
 }
 
 // Route `/r/<code>` by hand rather than partyserver's routePartykitRequest,
@@ -48,6 +63,6 @@ export default {
   },
 
   async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
-    ctx.waitUntil(purgeExpiredHistory(env.DB));
+    ctx.waitUntil(purgeOldMessages(env.DB));
   },
 } satisfies ExportedHandler<Env>;

@@ -1,10 +1,9 @@
 import type { D1Database } from "@cloudflare/workers-types";
 
-// Aggregate stats over the history in D1, which the relay keeps for 30 days
-// (relay/src/retention.ts): messages and joins 30 days after they happen, a
-// room 30 days after it ends. Only a persistent room that is still open can be
-// older, so "all" rarely reaches past the window, and its message-based
-// numbers stop at the window either way.
+// Aggregate stats over the permanent history in D1. Rooms (with their activity
+// rollup columns) and members are kept forever; the per-frame messages log only
+// for the relay's 90-day retention window (relay/src/index.ts), so only the
+// per-period activity charts depend on it.
 //
 // Time buckets are computed in SQL as `CAST((ts - offset) / size AS INTEGER)`,
 // where `offset` shifts UTC onto the viewer's local midnight (from the
@@ -13,7 +12,7 @@ import type { D1Database } from "@cloudflare/workers-types";
 
 export const HOUR = 60 * 60 * 1000;
 export const DAY = 24 * HOUR;
-export const MESSAGE_RETENTION_MS = 30 * DAY;
+export const MESSAGE_RETENTION_MS = 90 * DAY;
 
 export const WEEK = 7 * DAY;
 
@@ -22,6 +21,8 @@ export const RANGES = {
   "24h": DAY,
   "7d": 7 * DAY,
   "30d": 30 * DAY,
+  "90d": 90 * DAY,
+  "365d": 365 * DAY,
   all: null,
 } as const;
 export type RangeKey = keyof typeof RANGES;

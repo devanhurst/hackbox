@@ -1,6 +1,5 @@
 import { env, SELF } from "cloudflare:test";
 import { beforeEach, describe, expect, it } from "vitest";
-import { RETENTION_MS, purgeExpiredHistory } from "../src/retention";
 
 // The wire protocol is Hackbox's public contract with third-party (Unity) hosts
 // that can't be redeployed, so these drive a real WebSocket against the real
@@ -305,61 +304,5 @@ describe("room rollup", () => {
     expect(row.player_inputs).toBe(100);
     expect(row.first_activity_at).toBeTypeOf("number");
     expect(row.last_activity_at!).toBeGreaterThanOrEqual(row.first_activity_at!);
-  });
-});
-
-// The daily cron's 30-day retention (relay/src/retention.ts).
-describe("history retention", () => {
-  const DAY = 24 * 60 * 60 * 1000;
-
-  it("deletes ended rooms with their members and messages, and ages out old rows", async () => {
-    const now = Date.now();
-    const old = now - RETENTION_MS - DAY;
-    const recent = now - DAY;
-    const room = (id: string, created: number, ended: number | null, persistent = 0) =>
-      env.DB.prepare(
-        `INSERT INTO rooms (id, code, host_id, persistent, created_at, ended_at)
-         VALUES (?, ?, 'h', ?, ?, ?)`,
-      ).bind(id, id.toUpperCase().slice(0, 4), persistent, created, ended);
-    const member = (id: string, roomId: string, at: number) =>
-      env.DB.prepare(
-        `INSERT INTO members (id, room_id, room_code, user_id, user_name, created_at)
-         VALUES (?, ?, 'CODE', ?, 'NAME', ?)`,
-      ).bind(id, roomId, id, at);
-    const message = (id: string, roomId: string, at: number) =>
-      env.DB.prepare(
-        `INSERT INTO messages (id, room_id, room_code, seq, direction, type, timestamp)
-         VALUES (?, ?, 'CODE', 0, 'member_to_host', 'msg', ?)`,
-      ).bind(id, roomId, at);
-
-    await env.DB.batch([
-      // Ended over 30 days ago: everything goes.
-      room("ended-old", old, old),
-      member("m-ended-old", "ended-old", old),
-      message("g-ended-old", "ended-old", old),
-      // Never recorded an end, not persistent, created over 30 days ago: gone.
-      room("stale", old, null),
-      // Ended recently: kept, rows and all.
-      room("ended-new", recent, recent),
-      member("m-ended-new", "ended-new", recent),
-      message("g-ended-new", "ended-new", recent),
-      // Persistent and still open: the room stays; its old rows age out.
-      room("open", old, null, 1),
-      member("m-open-old", "open", old),
-      member("m-open-new", "open", recent),
-      message("g-open-old", "open", old),
-      message("g-open-new", "open", recent),
-    ]);
-
-    await purgeExpiredHistory(env.DB, now);
-
-    const ids = async (table: string) =>
-      (await env.DB.prepare(`SELECT id FROM ${table} ORDER BY id`).all<{ id: string }>()).results
-        .map((r) => r.id)
-        // Other tests' rows share this database; look at this test's only.
-        .filter((id) => /^(m-|g-)?(ended|stale|open)/.test(id));
-    expect(await ids("rooms")).toEqual(["ended-new", "open"]);
-    expect(await ids("members")).toEqual(["m-ended-new", "m-open-new"]);
-    expect(await ids("messages")).toEqual(["g-ended-new", "g-open-new"]);
   });
 });

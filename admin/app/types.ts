@@ -98,7 +98,7 @@ export interface RoomSummary {
   error?: string;
 }
 
-export type RangeKey = "24h" | "7d" | "30d" | "all";
+export type RangeKey = "24h" | "7d" | "30d" | "90d" | "365d" | "all";
 export type Granularity = "hour" | "day" | "week";
 
 export interface StatsResponse {

@@ -12,7 +12,7 @@ import {
 
 // Two query modes, both returning messages oldest-first (ascending seq):
 //
-//   ?before=<seq>&limit=<n>  a page of history from D1 (kept 30 days), newest-first
+//   ?before=<seq>&limit=<n>  a page of permanent history from D1, newest-first
 //                            (the monitor's first page and "load older"), plus
 //                            `cursor`: the highest seq in D1, where the live
 //                            tail continues from.

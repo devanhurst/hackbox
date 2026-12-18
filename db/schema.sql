@@ -1,9 +1,7 @@
--- Room history (D1), kept for 30 days: the relay's daily cron
--- (relay/src/retention.ts) deletes a room's row, members and messages 30 days
--- after it ends, and messages and members 30 days after they're written. One
--- row per room *instance*: 4-character codes are recycled over time, so the
--- code is not a stable key — `id` is. A room's end is recorded via `ended_at` +
--- `end_reason` ('expired' | 'closed' | 'migrated').
+-- Permanent room history (D1). One row per room *instance*: 4-character codes
+-- are recycled over time, so the code is not a stable key — `id` is. Rows are
+-- never deleted; a room's end is recorded via `ended_at` + `end_reason`
+-- ('expired' | 'closed' | 'migrated').
 
 CREATE TABLE IF NOT EXISTS rooms (
   id              TEXT PRIMARY KEY,
@@ -15,8 +13,9 @@ CREATE TABLE IF NOT EXISTS rooms (
   created_at      INTEGER NOT NULL,   -- unix ms
   ended_at        INTEGER,            -- null while active
   end_reason      TEXT,
-  -- Activity rollup. The relay adds to these on every message flush and on
-  -- each new high of players online. NULL = unknown: rooms from before the rollup
+  -- Durable activity rollup, kept forever (the message log behind it is purged
+  -- after 90 days). The relay adds to these on every message flush and on each
+  -- new high of players online. NULL = unknown: rooms from before the rollup
   -- existed, whose messages were already gone. Added by migrations/0001.
   player_inputs     INTEGER,          -- msg + change frames sent by players
   first_activity_at INTEGER,          -- first logged frame, unix ms
@@ -26,15 +25,13 @@ CREATE TABLE IF NOT EXISTS rooms (
 
 CREATE INDEX IF NOT EXISTS idx_rooms_created_at ON rooms (created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_rooms_code ON rooms (code);
--- The retention cron finds rooms by when they ended.
-CREATE INDEX IF NOT EXISTS idx_rooms_ended_at ON rooms (ended_at);
 
--- Member history (30 days, see above). One row per (room instance, user) the first time a
+-- Permanent member history. One row per (room instance, user) the first time a
 -- user joins a room — reconnects don't add rows. `room_id` references the
 -- specific `rooms.id` instance (not the recyclable code). The transient bits the
 -- legacy `members` table also held (live UI `state`, `online`) are NOT recorded
--- here — those live in the Room DO; this is the record of who joined which
--- room, when, with what identity.
+-- here — those live in the Room DO; this is the durable record of who joined
+-- which room, when, with what identity.
 CREATE TABLE IF NOT EXISTS members (
   id         TEXT PRIMARY KEY,
   room_id    TEXT NOT NULL,      -- references rooms.id (the room instance)
@@ -47,7 +44,7 @@ CREATE TABLE IF NOT EXISTS members (
 
 CREATE INDEX IF NOT EXISTS idx_members_room_id ON members (room_id);
 CREATE INDEX IF NOT EXISTS idx_members_user_id ON members (user_id);
--- Join counts over time (the admin overview) and the retention cron.
+-- Join counts over time (the admin overview).
 CREATE INDEX IF NOT EXISTS idx_members_created_at ON members (created_at);
 
 -- The relay batches frames into this table — rather than a write per frame — so

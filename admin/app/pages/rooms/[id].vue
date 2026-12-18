@@ -507,7 +507,7 @@ const info = computed(() => {
                 <p v-else class="text-sm text-muted">
                   No activity log{{
                     Date.now() - room.createdAt > 90 * 86_400_000
-                      ? " (message history is kept for 30 days)"
+                      ? " (message history is kept for 90 days; the totals above are kept forever)"
                       : ""
                   }}.
                 </p>

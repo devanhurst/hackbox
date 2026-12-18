@@ -50,12 +50,12 @@ describe("resolveWindow", () => {
 
 describe("resolveWindow: weeks and all time", () => {
   it("starts weekly buckets on local Monday midnight", () => {
-    const w = resolveWindow("30d", "week", 0, NOW);
+    const w = resolveWindow("90d", "week", 0, NOW);
     expect(w.size).toBe(7 * DAY);
     // 2026-12-21 is a Monday: the bucket holding NOW ends there.
     expect(w.end).toBe(Date.UTC(2026, 11, 21));
     expect(new Date(w.start).getUTCDay()).toBe(1);
-    const local = resolveWindow("30d", "week", 300, NOW);
+    const local = resolveWindow("90d", "week", 300, NOW);
     expect(local.end).toBe(Date.UTC(2026, 11, 21, 5));
   });
 
@@ -210,9 +210,8 @@ describe("summarizeStats", () => {
   });
 
   it("reports where message history starts", () => {
-    expect(stats.messagesSince).toBe(w.start); // 7d is inside the 30-day retention
-    // "all" can reach past the window when a persistent room is still open.
-    const long = resolveWindow("all", "day", 0, NOW, NOW - 200 * DAY);
+    expect(stats.messagesSince).toBe(w.start); // 7d is inside the 90-day retention
+    const long = resolveWindow("365d", "day", 0, NOW);
     const s = summarizeStats(long, NOW, {
       rooms: [],
       joins: [],
@@ -220,7 +219,7 @@ describe("summarizeStats", () => {
       joinTotals: { n: 0, d: 0 },
       openRooms: 0,
     });
-    expect(s.messagesSince).toBe(NOW - 30 * DAY);
+    expect(s.messagesSince).toBe(NOW - 90 * DAY);
     expect(s.totals.medianPlayersPerActiveRoom).toBeNull();
   });
 });

@@ -6,10 +6,9 @@
 //      live tail + in-room history, and lives and dies with the room.
 //   2. D1 `messages` — the same entries, *batched* so chatty change/state.member
 //      traffic doesn't amplify into per-message D1 writes. A daily relay cron
-//      purges rows past the retention window (see retention.ts); each flush also
+//      purges rows past the retention window (see index.ts); each flush also
 //      adds to the room's rollup columns (player_inputs, first/last_activity_at),
-//      which stay with the room's row (deleted 30 days after the room ends;
-//      see retention.ts).
+//      which are kept forever.
 //
 // `seq` is a per-room-instance monotonic counter and the stable paging cursor
 // (timestamps collide under load), assigned synchronously in append() so

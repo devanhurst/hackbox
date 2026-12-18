@@ -73,25 +73,24 @@ const ISSUES_URL = "https://github.com/devanhurst/hackbox/issues";
         <p>To run games and troubleshoot problems, we record:</p>
         <ul>
           <li>
-            <strong>Room records:</strong> the room code, when it was created and ended, and, for
-            each player who joined, their player identifier, display name, the time they joined and,
-            if they logged in with Twitch, their public Twitch profile information.
+            <strong>Room and join records:</strong> the room code, when it was created and ended,
+            and, for each player who joined, their player identifier, display name, the time they
+            joined and, if they logged in with Twitch, their public Twitch profile information.
           </li>
           <li>
             <strong>Gameplay messages:</strong> the screens a Host sends to players and the inputs
-            players send back (button presses, text answers and the like).
+            players send back (button presses, text answers and the like). These are kept for up to
+            90 days to help us diagnose bugs and abuse, then deleted automatically.
+          </li>
+          <li>
+            <strong>Usage counts:</strong> anonymous totals that can't identify you, such as how
+            many rooms were created or how many players joined on a given day.
           </li>
           <li>
             <strong>Technical data:</strong> our hosting provider, Cloudflare, processes standard
             network information such as IP addresses to deliver and protect the Service.
           </li>
         </ul>
-        <p>
-          We keep room records and gameplay messages for up to 30 days after a room closes, to help
-          us diagnose bugs and abuse, then delete them automatically. We may keep aggregate counts
-          that can't identify you, such as how many rooms were created or how many players joined on
-          a given day.
-        </p>
         <p>
           We don't sell this information or use it for advertising. We access it only to operate,
           secure and troubleshoot the Service. Remember that the Host of a game sees what you send

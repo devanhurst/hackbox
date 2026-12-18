@@ -2,9 +2,9 @@ import { DAY, type StatsWindow, bucketStarts, denseSeries } from "./stats";
 
 // Long-term usage counters from Workers Analytics Engine, which the relay
 // writes (relay/src/metrics.ts: one data point per room created, first join,
-// message-log flush of player inputs, room ended; no identifiers). Unlike the
-// D1 history they outlast the 30-day window: Analytics Engine keeps three
-// months. Read through the Analytics SQL binding, so no API token is needed.
+// message-log flush of player inputs, room ended; no identifiers). Analytics
+// Engine keeps them for three months. Read through the Analytics SQL binding,
+// so no API token is needed.
 
 export const METRICS_DATASET = "hackbox_metrics";
 export const METRICS_DAYS = 90;
