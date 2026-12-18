@@ -8,7 +8,8 @@ const emit = defineEmits<{ revive: [string]; remove: [AdminRoom] }>();
 const columns: TableColumn<AdminRoom>[] = [
   { accessorKey: "code", header: "Code" },
   { id: "status", header: "Status" },
-  { id: "members", header: "Members" },
+  { id: "members", header: "Players" },
+  { id: "activity", header: "Activity" },
   { id: "settings", header: "Settings" },
   { accessorKey: "createdAt", header: "Created" },
   { id: "ended", header: "Ended / Expires" },
@@ -38,7 +39,23 @@ const columns: TableColumn<AdminRoom>[] = [
     </template>
 
     <template #members-cell="{ row }">
-      {{ row.original.onlineCount || 0 }} / {{ row.original.memberCount || 0 }}
+      <span :class="row.original.memberCount ? '' : 'text-dimmed'">
+        <template v-if="isLive(row.original)">
+          {{ row.original.onlineCount || 0 }} online /
+        </template>
+        {{ row.original.memberCount || 0 }}
+      </span>
+    </template>
+
+    <template #activity-cell="{ row }">
+      <div v-if="row.original.playerMessages" class="leading-tight">
+        <div>{{ fmtNumber(row.original.playerMessages) }} inputs</div>
+        <div class="text-xs text-muted">last {{ fmtAgo(row.original.lastActivityAt) }}</div>
+      </div>
+      <span v-else-if="row.original.lastActivityAt" class="text-muted">
+        host only · {{ fmtAgo(row.original.lastActivityAt) }}
+      </span>
+      <span v-else class="text-dimmed">none</span>
     </template>
 
     <template #settings-cell="{ row }">

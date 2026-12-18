@@ -36,6 +36,8 @@ CREATE TABLE IF NOT EXISTS members (
 
 CREATE INDEX IF NOT EXISTS idx_members_room_id ON members (room_id);
 CREATE INDEX IF NOT EXISTS idx_members_user_id ON members (user_id);
+-- Join counts over time (the admin overview).
+CREATE INDEX IF NOT EXISTS idx_members_created_at ON members (created_at);
 
 -- The relay batches frames into this table — rather than a write per frame — so
 -- the chatty `change`/`state.member` traffic doesn't amplify into per-message D1
@@ -57,3 +59,7 @@ CREATE TABLE IF NOT EXISTS messages (
 );
 
 CREATE INDEX IF NOT EXISTS idx_messages_room_seq ON messages (room_id, seq);
+-- Time-range scans: the relay's daily retention purge and the admin overview's
+-- per-hour/day activity counts. direction + room_id make it covering for those
+-- counts, so they read only the index.
+CREATE INDEX IF NOT EXISTS idx_messages_timestamp ON messages (timestamp, direction, room_id);

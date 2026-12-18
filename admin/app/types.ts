@@ -3,6 +3,7 @@ export interface AdminMember {
   userName: string;
   twitch: string | null;
   online: boolean;
+  joinedAt?: number | null;
 }
 
 export interface LivePresence {
@@ -28,11 +29,15 @@ export interface AdminRoom {
   expiresAt: number | null;
   memberCount: number;
   onlineCount: number;
+  // Listing only: player→host frames in D1 and the newest frame's timestamp.
+  playerMessages?: number;
+  lastActivityAt?: number | null;
   members?: AdminMember[];
 }
 
 export interface RoomsResponse {
   rooms: AdminRoom[];
+  next?: { before: number; beforeId: string } | null;
   error?: string;
 }
 
@@ -58,9 +63,83 @@ export interface AdminMessage {
 
 export interface MessagesResponse {
   messages: AdminMessage[];
-  nextSeq?: number;
-  oldestSeq?: number | null;
+  // The last seq scanned (live tail) or the highest seq in D1 (history page).
+  cursor: number;
   source: "live" | "history";
   hasMore?: boolean;
+  error?: string;
+}
+
+export interface PlayerActivity {
+  userId: string;
+  msgs: number;
+  changes: number;
+  screens: number;
+  firstActiveAt: number | null;
+  lastActiveAt: number | null;
+}
+
+export interface RoomSummary {
+  totals: {
+    frames: number;
+    playerMessages: number;
+    playerChanges: number;
+    screens: number;
+    firstAt: number | null;
+    lastAt: number | null;
+  };
+  players: PlayerActivity[];
+  events: { event: string; type: string; count: number }[];
+  chart: { start: number; size: number; fromPlayers: number[]; fromHost: number[] } | null;
+  error?: string;
+}
+
+export type RangeKey = "24h" | "7d" | "30d" | "90d" | "365d";
+export type Granularity = "hour" | "day";
+
+export interface StatsResponse {
+  window: {
+    range: RangeKey;
+    granularity: Granularity;
+    size: number;
+    offset: number;
+    start: number;
+    end: number;
+  };
+  now: number;
+  messagesSince: number;
+  totals: {
+    roomsCreated: number;
+    roomsWithPlayers: number;
+    roomsMultiplayer: number;
+    roomsWithPlayerActivity: number;
+    playerJoins: number;
+    uniquePlayers: number;
+    playerMessages: number;
+    medianPlayersPerActiveRoom: number | null;
+    medianActivitySpanMs: number | null;
+    openRooms: number;
+  };
+  buckets: number[];
+  series: {
+    roomsEmpty: number[];
+    roomsSolo: number[];
+    roomsMulti: number[];
+    activeRooms: number[];
+    playerJoins: number[];
+    uniquePlayers: number[];
+    playerMessages: number[];
+  };
+  playersPerRoom: { label: string; rooms: number }[];
+  endReasons: { reason: string; rooms: number }[];
+  topRooms: {
+    id: string;
+    code: string;
+    createdAt: number;
+    endedAt: number | null;
+    players: number;
+    playerMessages: number;
+    activitySpanMs: number | null;
+  }[];
   error?: string;
 }

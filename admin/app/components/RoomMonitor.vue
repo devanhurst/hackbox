@@ -1,17 +1,29 @@
 <script setup lang="ts">
 import type { AdminMember, AdminMessage, MessagesResponse } from "~/types";
 
+export interface MonitorFilter {
+  types: AdminMessage["type"][];
+  user: string | null;
+  event: string | null;
+}
+
 const props = defineProps<{
   roomId: string;
   live: boolean;
   active: boolean;
   members?: AdminMember[];
+  events?: string[];
 }>();
+// Two-way so the room page can point the log at a player or event.
+const filter = defineModel<MonitorFilter>("filter", {
+  default: () => ({ types: ["msg", "change", "state.member"], user: null, event: null }),
+});
 
 const apiUrl = useApi();
 const toast = useToast();
 
 const messages = ref<AdminMessage[]>([]);
+// The last seq the live tail has scanned (filtered-out frames included).
 const liveCursor = ref(-1);
 const loadingInitial = ref(false);
 const loadingOlder = ref(false);
@@ -40,39 +52,110 @@ const canLoadOlder = computed(
 );
 
 const PAGE = 200;
+const ALL = "__all__";
+const ALL_TYPES: AdminMessage["type"][] = ["msg", "change", "state.member"];
 
-const url = (qs: string) => apiUrl(`room/${encodeURIComponent(props.roomId)}/messages?${qs}`);
+const typeItems = [
+  { label: "msg", value: "msg" },
+  { label: "change", value: "change" },
+  { label: "state.member", value: "state.member" },
+];
+const userItems = computed(() => [
+  { label: "All players", value: ALL },
+  ...(props.members ?? [])
+    .map((m) => ({ label: m.userName || m.userId, value: m.userId }))
+    .sort((a, b) => a.label.localeCompare(b.label)),
+]);
+const eventItems = computed(() => [
+  { label: "All events", value: ALL },
+  ...(props.events ?? []).map((e) => ({ label: e, value: e })),
+]);
+// Select items can't carry null or "", so "all" is a sentinel value.
+const userModel = computed({
+  get: () => filter.value.user ?? ALL,
+  set: (v: string) => (filter.value = { ...filter.value, user: v === ALL ? null : v }),
+});
+const eventModel = computed({
+  get: () => filter.value.event ?? ALL,
+  set: (v: string) => (filter.value = { ...filter.value, event: v === ALL ? null : v }),
+});
+const typesModel = computed({
+  get: () => filter.value.types,
+  set: (v: AdminMessage["type"][]) =>
+    (filter.value = { ...filter.value, types: v.length ? v : [...ALL_TYPES] }),
+});
+const filtered = computed(
+  () => filter.value.types.length < ALL_TYPES.length || !!filter.value.user || !!filter.value.event,
+);
+function clearFilter() {
+  filter.value = { types: [...ALL_TYPES], user: null, event: null };
+}
 
+function filterQuery(): string {
+  const f = filter.value;
+  const qs = new URLSearchParams();
+  if (f.types.length < ALL_TYPES.length) qs.set("type", f.types.join(","));
+  if (f.user) qs.set("user", f.user);
+  if (f.event) qs.set("event", f.event);
+  const s = qs.toString();
+  return s ? `&${s}` : "";
+}
+
+const url = (qs: string) =>
+  apiUrl(`room/${encodeURIComponent(props.roomId)}/messages?${qs}${filterQuery()}`);
+
+// The first page is always the newest history in D1; for a live room the tail
+// then continues from D1's high-water mark through the relay's buffer, which
+// holds the frames not flushed to D1 yet.
+let loadToken = 0;
 async function loadInitial() {
+  const token = ++loadToken;
   loadingInitial.value = true;
   messages.value = [];
   liveCursor.value = -1;
   noMoreHistory.value = false;
   try {
     const data = await $fetch<MessagesResponse>(
-      props.live ? url("since=-1") : url(`before=${Number.MAX_SAFE_INTEGER}`),
+      url(`before=${Number.MAX_SAFE_INTEGER}&limit=${PAGE}`),
     );
+    if (token !== loadToken) return;
     messages.value = data.messages ?? [];
-    liveCursor.value = highestSeq(data);
+    liveCursor.value = data.cursor ?? -1;
+    if (!data.hasMore) noMoreHistory.value = true;
+    if (props.live) await poll();
+    nextTick(() => {
+      if (feed.value) feed.value.scrollTop = feed.value.scrollHeight;
+    });
   } catch {
     toast.add({ title: "Failed to load activity", color: "error" });
   } finally {
-    loadingInitial.value = false;
+    if (token === loadToken) loadingInitial.value = false;
   }
 }
 
+let polling = false;
 async function poll() {
-  if (!props.live || paused.value) return;
+  if (!props.live || paused.value || polling) return;
+  polling = true;
+  const token = loadToken;
   try {
-    const data = await $fetch<MessagesResponse>(url(`since=${liveCursor.value}`));
-    const fresh = (data.messages ?? []).filter((m) => m.seq > liveCursor.value);
-    if (fresh.length) {
-      messages.value = [...messages.value, ...fresh];
-      liveCursor.value = fresh[fresh.length - 1]!.seq;
-      scheduleAutoScroll();
+    // Drain: keep reading while the tail returns full pages.
+    for (let i = 0; i < 10; i++) {
+      const data = await $fetch<MessagesResponse>(url(`since=${liveCursor.value}&limit=${PAGE}`));
+      if (token !== loadToken) return;
+      const fresh = (data.messages ?? []).filter((m) => m.seq > liveCursor.value);
+      if (fresh.length) {
+        messages.value = [...messages.value, ...fresh];
+        scheduleAutoScroll();
+      }
+      if (typeof data.cursor === "number")
+        liveCursor.value = Math.max(liveCursor.value, data.cursor);
+      if (!data.hasMore) break;
     }
   } catch {
     /* transient; next tick retries */
+  } finally {
+    polling = false;
   }
 }
 
@@ -83,21 +166,13 @@ async function loadOlder() {
   try {
     const data = await $fetch<MessagesResponse>(url(`before=${before}&limit=${PAGE}`));
     const older = data.messages ?? [];
-    if (older.length === 0) noMoreHistory.value = true;
-    else messages.value = [...older, ...messages.value];
-    if (older.length < PAGE) noMoreHistory.value = true;
+    if (older.length) messages.value = [...older, ...messages.value];
+    if (!data.hasMore) noMoreHistory.value = true;
   } catch {
     toast.add({ title: "Failed to load older messages", color: "error" });
   } finally {
     loadingOlder.value = false;
   }
-}
-
-function highestSeq(data: MessagesResponse): number {
-  const msgs = data.messages ?? [];
-  if (msgs.length) return msgs[msgs.length - 1]!.seq;
-  if (typeof data.nextSeq === "number") return data.nextSeq - 1;
-  return -1;
 }
 
 // Auto-scroll to newest, but only when the user is already near the bottom, so
@@ -148,7 +223,7 @@ function syncTimer() {
 }
 
 watch(
-  () => [props.active, props.roomId] as const,
+  () => [props.active, props.roomId, JSON.stringify(filter.value)] as const,
   ([active]) => {
     if (active) {
       loadInitial().then(syncTimer);
@@ -171,7 +246,7 @@ const dirMeta = {
   <div class="space-y-2">
     <div class="flex items-center justify-between">
       <h3 class="text-xs uppercase tracking-wide text-primary-400">
-        Activity
+        Activity log
         <span class="text-muted normal-case">({{ messages.length }} loaded)</span>
       </h3>
       <div class="flex items-center gap-2">
@@ -194,9 +269,40 @@ const dirMeta = {
       </div>
     </div>
 
-    <div ref="feed" class="h-80 overflow-auto rounded-md border border-default bg-elevated/50 p-2">
+    <div class="flex flex-wrap items-center gap-2">
+      <USelect
+        v-model="typesModel"
+        :items="typeItems"
+        multiple
+        placeholder="Types"
+        size="sm"
+        class="w-48"
+      />
+      <USelect v-model="userModel" :items="userItems" size="sm" class="w-40" />
+      <USelect
+        v-if="eventItems.length > 1"
+        v-model="eventModel"
+        :items="eventItems"
+        size="sm"
+        class="w-40"
+      />
+      <UButton
+        v-if="filtered"
+        size="xs"
+        color="neutral"
+        variant="ghost"
+        icon="i-lucide-x"
+        @click="clearFilter"
+      >
+        Clear filters
+      </UButton>
+    </div>
+
+    <div ref="feed" class="h-96 overflow-auto rounded-md border border-default bg-elevated/50 p-2">
       <div v-if="loadingInitial" class="text-muted p-2 text-sm">Loading activity…</div>
-      <div v-else-if="messages.length === 0" class="text-muted p-2 text-sm">No activity yet.</div>
+      <div v-else-if="messages.length === 0" class="text-muted p-2 text-sm">
+        {{ filtered ? "No activity matches these filters." : "No activity yet." }}
+      </div>
       <template v-else>
         <div class="mb-2 flex justify-center">
           <UButton

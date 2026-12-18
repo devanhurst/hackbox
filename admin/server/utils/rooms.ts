@@ -17,6 +17,7 @@ export interface MemberRow {
   user_id: string;
   user_name: string;
   metadata: string | null;
+  created_at?: number;
 }
 
 export interface AdminMember {
@@ -24,6 +25,9 @@ export interface AdminMember {
   userName: string;
   twitch: string | null;
   online: boolean;
+  // First joined (D1 members.created_at). Absent for live members whose join
+  // row hasn't reached D1.
+  joinedAt?: number | null;
 }
 
 export function twitchName(metadata: string | null): string | null {
@@ -61,7 +65,9 @@ export function mapRow(r: RoomRow) {
 
 export async function fetchMembers(db: D1Database, roomId: string): Promise<AdminMember[]> {
   const { results } = await db
-    .prepare(`SELECT user_id, user_name, metadata FROM members WHERE room_id = ?`)
+    .prepare(
+      `SELECT user_id, user_name, metadata, created_at FROM members WHERE room_id = ? ORDER BY created_at`,
+    )
     .bind(roomId)
     .all<MemberRow>();
   return results.map((m) => ({
@@ -69,40 +75,68 @@ export async function fetchMembers(db: D1Database, roomId: string): Promise<Admi
     userName: m.user_name,
     twitch: twitchName(m.metadata),
     online: false,
+    joinedAt: m.created_at ?? null,
   }));
 }
 
 // D1/SQLite caps a single statement at 100 bound variables, so an
-// `IN (?, ?, …)` over every listed room overflows once history grows past ~100
-// rooms. Chunk the ids under that cap and merge the rosters by room id.
+// `IN (?, ?, …)` over every listed room overflows once a page grows past ~100
+// rooms. Chunk the ids under that cap.
 const D1_MAX_VARIABLES = 90;
 
-export async function fetchMembersByRoom(
+export function chunkIds(ids: string[], size = D1_MAX_VARIABLES): string[][] {
+  const chunks: string[][] = [];
+  for (let i = 0; i < ids.length; i += size) chunks.push(ids.slice(i, i + size));
+  return chunks;
+}
+
+export interface RoomCounts {
+  members: number;
+  playerMessages: number;
+  lastActivityAt: number | null;
+}
+
+// Per-room aggregates for the listing: how many players ever joined, how many
+// frames players sent (the "was this room actually played" signal) and when
+// anything last happened. Grouped in SQL, so no member/message rows travel.
+export async function fetchRoomCounts(
   db: D1Database,
   roomIds: string[],
-): Promise<Map<string, AdminMember[]>> {
-  const byRoom = new Map<string, AdminMember[]>();
-  for (let i = 0; i < roomIds.length; i += D1_MAX_VARIABLES) {
-    const chunk = roomIds.slice(i, i + D1_MAX_VARIABLES);
+): Promise<Map<string, RoomCounts>> {
+  const counts = new Map<string, RoomCounts>(
+    roomIds.map((id) => [id, { members: 0, playerMessages: 0, lastActivityAt: null }]),
+  );
+  for (const chunk of chunkIds(roomIds)) {
     const placeholders = chunk.map(() => "?").join(",");
-    const { results } = await db
-      .prepare(
-        `SELECT room_id, user_id, user_name, metadata FROM members WHERE room_id IN (${placeholders})`,
-      )
-      .bind(...chunk)
-      .all<MemberRow & { room_id: string }>();
-    for (const m of results) {
-      const list = byRoom.get(m.room_id) ?? [];
-      list.push({
-        userId: m.user_id,
-        userName: m.user_name,
-        twitch: twitchName(m.metadata),
-        online: false,
-      });
-      byRoom.set(m.room_id, list);
+    const [members, messages] = await Promise.all([
+      db
+        .prepare(
+          `SELECT room_id, COUNT(*) AS n FROM members WHERE room_id IN (${placeholders}) GROUP BY room_id`,
+        )
+        .bind(...chunk)
+        .all<{ room_id: string; n: number }>(),
+      db
+        .prepare(
+          `SELECT room_id,
+                  SUM(CASE WHEN direction = 'member_to_host' THEN 1 ELSE 0 END) AS n,
+                  MAX(timestamp) AS last_ts
+             FROM messages WHERE room_id IN (${placeholders}) GROUP BY room_id`,
+        )
+        .bind(...chunk)
+        .all<{ room_id: string; n: number; last_ts: number | null }>(),
+    ]);
+    for (const r of members.results) {
+      const c = counts.get(r.room_id);
+      if (c) c.members = Number(r.n) || 0;
+    }
+    for (const r of messages.results) {
+      const c = counts.get(r.room_id);
+      if (!c) continue;
+      c.playerMessages = Number(r.n) || 0;
+      c.lastActivityAt = r.last_ts ?? null;
     }
   }
-  return byRoom;
+  return counts;
 }
 
 export interface AdminMessage {
@@ -159,20 +193,93 @@ function mapMessageRow(r: MessageRow): AdminMessage {
   };
 }
 
+export interface MessageFilter {
+  types?: AdminMessage["type"][];
+  user?: string; // sender or recipient
+  event?: string;
+}
+
+const MESSAGE_TYPES: AdminMessage["type"][] = ["msg", "change", "state.member"];
+
+// Parse the monitor's filter query params (`type=msg,change`, `user`, `event`).
+// Unknown types are dropped; an empty result means "no filter".
+export function parseMessageFilter(query: Record<string, unknown>): MessageFilter {
+  const str = (v: unknown) => (typeof v === "string" && v ? v : undefined);
+  const types = (str(query.type) ?? "")
+    .split(",")
+    .map((t) => t.trim())
+    .filter((t): t is AdminMessage["type"] => (MESSAGE_TYPES as string[]).includes(t));
+  return {
+    types: types.length && types.length < MESSAGE_TYPES.length ? types : undefined,
+    user: str(query.user),
+    event: str(query.event),
+  };
+}
+
+export function matchesFilter(m: AdminMessage, f: MessageFilter): boolean {
+  if (f.types && !f.types.includes(m.type)) return false;
+  if (f.user && m.from !== f.user && m.to !== f.user) return false;
+  if (f.event && m.event !== f.event) return false;
+  return true;
+}
+
 export async function fetchMessageHistory(
   db: D1Database,
   roomId: string,
   before: number,
   limit: number,
+  filter: MessageFilter = {},
+): Promise<AdminMessage[]> {
+  const where = ["room_id = ?", "seq < ?"];
+  const binds: unknown[] = [roomId, before];
+  if (filter.types?.length) {
+    where.push(`type IN (${filter.types.map(() => "?").join(",")})`);
+    binds.push(...filter.types);
+  }
+  if (filter.user) {
+    where.push("(from_user = ? OR to_user = ?)");
+    binds.push(filter.user, filter.user);
+  }
+  if (filter.event) {
+    where.push("event = ?");
+    binds.push(filter.event);
+  }
+  const { results } = await db
+    .prepare(
+      `SELECT seq, direction, type, from_user, to_user, event, payload, timestamp
+         FROM messages WHERE ${where.join(" AND ")} ORDER BY seq DESC LIMIT ?`,
+    )
+    .bind(...binds, limit)
+    .all<MessageRow>();
+  return results.map(mapMessageRow).reverse();
+}
+
+// Ascending page of D1 history after `since`: the tail of a room with no live
+// relay (ended, or relay unreachable).
+export async function fetchMessagesAfter(
+  db: D1Database,
+  roomId: string,
+  since: number,
+  limit: number,
 ): Promise<AdminMessage[]> {
   const { results } = await db
     .prepare(
       `SELECT seq, direction, type, from_user, to_user, event, payload, timestamp
-         FROM messages WHERE room_id = ? AND seq < ? ORDER BY seq DESC LIMIT ?`,
+         FROM messages WHERE room_id = ? AND seq > ? ORDER BY seq ASC LIMIT ?`,
     )
-    .bind(roomId, before, limit)
+    .bind(roomId, since, limit)
     .all<MessageRow>();
-  return results.map(mapMessageRow).reverse();
+  return results.map(mapMessageRow);
+}
+
+// The highest seq D1 holds for a room: where the live tail picks up after the
+// monitor's first (history) page.
+export async function fetchMaxSeq(db: D1Database, roomId: string): Promise<number> {
+  const row = await db
+    .prepare(`SELECT MAX(seq) AS maxSeq FROM messages WHERE room_id = ?`)
+    .bind(roomId)
+    .first<{ maxSeq: number | null }>();
+  return typeof row?.maxSeq === "number" ? row.maxSeq : -1;
 }
 
 export async function fetchLiveMessages(

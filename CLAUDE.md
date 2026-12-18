@@ -168,15 +168,34 @@ Nuxt 3 SPA (`ssr: false`), deployed as a Cloudflare Worker via the Nitro
 `cloudflare_module` preset, served under the `/admin` base path. The Nitro server
 routes live in `admin/server/api/*`:
 
-- `rooms.get.ts` — the room **listing** (permanent history from D1, newest first).
-- `room/[id].get.ts` — a room's detail (roster).
-- `rooms.post.ts` / `revive.post.ts` / `delete.post.ts` / `settings.post.ts` —
-  create / import-existing / delete / edit rooms (via the relay service binding).
+- `stats.get.ts` — the **overview** aggregates (`server/utils/stats.ts`): rooms
+  created per hour/day split by players who joined (none / 1 / 2+), rooms in
+  play, player inputs and joins per bucket, a players-per-room histogram, end
+  reasons, the biggest rooms. Buckets fall on the viewer's local boundaries
+  (the client sends `getTimezoneOffset()`); hourly is capped at 7 days.
+- `rooms.get.ts` — the room **listing** (D1, newest first, 50 per page with a
+  `before`/`beforeId` cursor), filterable by status, code, players
+  (`with`/`multi`/`empty`) and a `from`/`to` created-at window (the overview's
+  bars link here). Per-room player and input counts come from grouped D1
+  queries; live presence only for open rooms.
+- `room/[id].get.ts` — a room's detail (roster); `room/[id]/live.get.ts` — its
+  live presence; `room/[id]/summary.get.ts` — what happened
+  (`server/utils/roomSummary.ts`: per-player inputs, events, activity over
+  time); `room/[id]/messages.get.ts` — the activity log (filterable by type,
+  player and event).
+- `revive.post.ts` / `delete.post.ts` / `settings.post.ts` — import-existing /
+  delete / edit rooms (via the relay service binding).
 
-Data sources: **D1** (`DB` binding) for the durable listing, the **relay**
-(`RELAY` service binding) for live presence (`/admin/room/<code>`). Shared
-helpers in `admin/server/utils/rooms.ts`. `nitro-cloudflare-dev` wires the `DB`
-and `RELAY` bindings into `nuxt dev`.
+Pages: `/` overview, `/rooms` listing, `/rooms/:id` detail (timeline, summary,
+players, events, activity log). Charts are a dependency-free SVG
+`app/components/BarChart.vue` (hover tooltips, table view).
+
+Data sources: **D1** (`DB` binding) for the durable listing and all history
+stats, the **relay** (`RELAY` service binding) for live presence and the live
+tail of the activity log (`/admin/room/<code>`). Message-based numbers only
+cover the relay's 30-day message retention; rooms and members are kept
+forever. Shared helpers in `admin/server/utils/`. `nitro-cloudflare-dev` wires
+the `DB` and `RELAY` bindings into `nuxt dev`.
 
 ### SDK (`sdk/`) — the JavaScript host library
 
@@ -238,7 +257,7 @@ A single D1 database, `hackbox`, holding **permanent room + member history only*
 Written by the **relay**, read by the **admin** — both bind `DB` in their
 `wrangler.toml`. See `db/README.md` for the full rationale. D1 caps **100 bound
 variables per statement**, so chunk
-any `IN (...)` over a variable-length list (see `fetchMembersByRoom` in
+any `IN (...)` over a variable-length list (see `fetchRoomCounts` in
 `admin/server/utils/rooms.ts`).
 
 ## Development Commands
@@ -374,11 +393,14 @@ tests execute *inside* `workerd` (config: each Worker's `vitest.config.ts`);
   `vue-tsc` type-check doesn't include them.
 
 - **`admin/`** — the D1/relay helpers in `server/utils/rooms.ts`
-  (`admin/test/rooms.test.ts`): the **`fetchMembersByRoom` chunking** under the
+  (`admin/test/rooms.test.ts`): the **`fetchRoomCounts` chunking** under the
   90-bound-variable D1 cap (the documented correctness risk), the row/metadata
-  mappers, `fetchMessageHistory` DESC→ascending ordering + payload parsing, and
+  mappers, `fetchMessageHistory` DESC→ascending ordering, payload parsing and
+  filters, and
   the relay-overlay presence merge (`overlayPresence` / `fetchLiveMessages`) with
-  its unreachable-relay fallbacks. Plain functions over a mock `db`/`env`, so no
+  its unreachable-relay fallbacks. `stats.test.ts` covers the bucket window +
+  timezone math and the overview rollups; `roomSummary.test.ts` the per-room
+  summary. Plain functions over a mock `db`/`env`, so no
   Nuxt runtime is needed — but `npm test` does need `.nuxt/tsconfig` (from the
   `postinstall` `nuxt prepare`) for the transform to resolve types.
 
