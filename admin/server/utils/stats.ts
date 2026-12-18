@@ -1,7 +1,9 @@
 import type { D1Database } from "@cloudflare/workers-types";
 
-// Aggregate stats over the permanent history in D1: rooms + members forever,
-// messages for the relay's 30-day retention window (relay/src/index.ts).
+// Aggregate stats over the permanent history in D1. Rooms (with their activity
+// rollup columns) and members are kept forever; the per-frame messages log only
+// for the relay's 90-day retention window (relay/src/index.ts), so only the
+// per-period activity charts depend on it.
 //
 // Time buckets are computed in SQL as `CAST((ts - offset) / size AS INTEGER)`,
 // where `offset` shifts UTC onto the viewer's local midnight (from the
@@ -10,20 +12,27 @@ import type { D1Database } from "@cloudflare/workers-types";
 
 export const HOUR = 60 * 60 * 1000;
 export const DAY = 24 * HOUR;
-export const MESSAGE_RETENTION_MS = 30 * DAY;
+export const MESSAGE_RETENTION_MS = 90 * DAY;
 
+export const WEEK = 7 * DAY;
+
+// `all` spans back to the first room ever recorded (passed in as `firstAt`).
 export const RANGES = {
   "24h": DAY,
   "7d": 7 * DAY,
   "30d": 30 * DAY,
   "90d": 90 * DAY,
   "365d": 365 * DAY,
-};
+  all: null,
+} as const;
 export type RangeKey = keyof typeof RANGES;
-export type Granularity = "hour" | "day";
+export type Granularity = "hour" | "day" | "week";
 
-// Hourly bars are only offered up to a week: beyond that there are too many to read.
+// Bar-count caps: hourly up to a week, daily up to ~13 months; past that, weekly.
 export const MAX_HOURLY_RANGE = 7 * DAY;
+export const MAX_DAILY_RANGE = 400 * DAY;
+// Weeks start on Monday: the Unix epoch was a Thursday, 4 days after one.
+const MONDAY_SHIFT = 4 * DAY;
 
 export interface StatsWindow {
   range: RangeKey;
@@ -39,26 +48,37 @@ export function resolveWindow(
   granularityParam: unknown,
   tzOffsetMinutes: unknown,
   now: number,
+  firstAt: number | null = null,
 ): StatsWindow {
   const range: RangeKey =
     typeof rangeParam === "string" && rangeParam in RANGES ? (rangeParam as RangeKey) : "7d";
-  const span = RANGES[range];
+  const span = RANGES[range] ?? Math.max(DAY, now - (firstAt ?? now - 7 * DAY));
   let granularity: Granularity =
-    granularityParam === "hour" || granularityParam === "day"
+    granularityParam === "hour" || granularityParam === "day" || granularityParam === "week"
       ? granularityParam
       : span <= 2 * DAY
         ? "hour"
-        : "day";
-  if (span > MAX_HOURLY_RANGE) granularity = "day";
-  const size = granularity === "hour" ? HOUR : DAY;
+        : span <= 90 * DAY
+          ? "day"
+          : "week";
+  if (granularity === "hour" && span > MAX_HOURLY_RANGE) granularity = "day";
+  if (granularity === "day" && span > MAX_DAILY_RANGE) granularity = "week";
+  if (granularity === "week" && span < 30 * DAY) granularity = "day";
+  const size = granularity === "hour" ? HOUR : granularity === "day" ? DAY : WEEK;
   const tz = Number(tzOffsetMinutes);
   // getTimezoneOffset() is minutes *behind* UTC (UTC-5 → 300), so local
   // midnight there is 05:00Z: subtracting +5h from a UTC timestamp lands bucket
-  // boundaries on it. Clamped to real-world offsets.
-  const offset = Number.isFinite(tz) ? Math.max(-14 * 60, Math.min(14 * 60, tz)) * 60_000 : 0;
+  // boundaries on it. Clamped to real-world offsets. Weeks shift on to Monday.
+  const tzOffset = Number.isFinite(tz) ? Math.max(-14 * 60, Math.min(14 * 60, tz)) * 60_000 : 0;
+  const offset = tzOffset + (granularity === "week" ? MONDAY_SHIFT : 0);
   const bucketOf = (ts: number) => Math.floor((ts - offset) / size);
   const end = (bucketOf(now) + 1) * size + offset;
-  const start = end - Math.ceil(span / size) * size;
+  // All time starts at the bucket holding the first room; a fixed range counts
+  // back whole buckets from the current one.
+  const start =
+    range === "all" && firstAt != null
+      ? Math.min(bucketOf(firstAt) * size + offset, end - size)
+      : end - Math.ceil(span / size) * size;
   return { range, granularity, size, offset, start, end };
 }
 
@@ -123,14 +143,11 @@ export interface RoomStatRow {
   twitch_required: number;
   b: number;
   players: number;
-}
-
-export interface RoomActivityRow {
-  room_id: string;
-  frames: number;
-  player_msgs: number;
-  first_ts: number;
-  last_ts: number;
+  // The room's durable activity rollup; null = unknown (older rooms).
+  player_inputs: number | null;
+  first_activity_at: number | null;
+  last_activity_at: number | null;
+  peak_online: number | null;
 }
 
 interface BucketCountRow {
@@ -150,11 +167,17 @@ export interface StatsResponse {
     roomsWithPlayers: number;
     roomsMultiplayer: number;
     roomsWithPlayerActivity: number;
+    // Rooms with players but no activity rollup (from before it was recorded):
+    // they can't be counted as played or not.
+    roomsActivityUnknown: number;
     playerJoins: number;
     uniquePlayers: number;
     playerMessages: number;
+    // Player inputs in rooms created in range, from the durable rollup.
+    roomInputs: number;
     medianPlayersPerActiveRoom: number | null;
     medianActivitySpanMs: number | null;
+    medianPeakOnline: number | null;
     openRooms: number;
   };
   buckets: number[];
@@ -177,6 +200,7 @@ export interface StatsResponse {
     players: number;
     playerMessages: number;
     activitySpanMs: number | null;
+    peakOnline: number | null;
   }[];
 }
 
@@ -187,27 +211,19 @@ export async function fetchStats(
 ): Promise<StatsResponse> {
   const bucket = (col: string) => `CAST((${col} - ?) / ? AS INTEGER)`;
 
-  const [roomsRes, activityRes, joinsRes, msgsRes, uniqueRes, openRes] = await Promise.all([
-    // One row per room created in the window, with its all-time player count.
+  const [roomsRes, joinsRes, msgsRes, uniqueRes, openRes] = await Promise.all([
+    // One row per room created in the window, with its all-time player count
+    // and its activity rollup.
     db
       .prepare(
         `SELECT r.id, r.code, r.created_at, r.ended_at, r.end_reason, r.twitch_required,
+                r.player_inputs, r.first_activity_at, r.last_activity_at, r.peak_online,
                 ${bucket("r.created_at")} AS b,
                 (SELECT COUNT(*) FROM members m WHERE m.room_id = r.id) AS players
            FROM rooms r WHERE r.created_at >= ? AND r.created_at < ?`,
       )
       .bind(w.offset, w.size, w.start, w.end)
       .all<RoomStatRow>(),
-    // Per-room traffic inside the window (any room, whenever it was created).
-    db
-      .prepare(
-        `SELECT room_id, COUNT(*) AS frames,
-                SUM(CASE WHEN direction = 'member_to_host' THEN 1 ELSE 0 END) AS player_msgs,
-                MIN(timestamp) AS first_ts, MAX(timestamp) AS last_ts
-           FROM messages WHERE timestamp >= ? AND timestamp < ? GROUP BY room_id`,
-      )
-      .bind(w.start, w.end)
-      .all<RoomActivityRow>(),
     db
       .prepare(
         `SELECT ${bucket("created_at")} AS b, COUNT(*) AS n, COUNT(DISTINCT user_id) AS d
@@ -239,7 +255,6 @@ export async function fetchStats(
 
   return summarizeStats(w, now, {
     rooms: roomsRes.results,
-    activity: activityRes.results,
     joins: joinsRes.results,
     messages: msgsRes.results,
     joinTotals: uniqueRes.results[0] ?? { n: 0, d: 0 },
@@ -254,7 +269,6 @@ export function summarizeStats(
   now: number,
   data: {
     rooms: RoomStatRow[];
-    activity: RoomActivityRow[];
     joins: BucketCountRow[];
     messages: BucketCountRow[];
     joinTotals: { n: number; d: number };
@@ -262,12 +276,17 @@ export function summarizeStats(
   },
 ): StatsResponse {
   const players = (r: RoomStatRow) => Number(r.players) || 0;
-  const activityById = new Map(data.activity.map((a) => [a.room_id, a]));
+  const span = (r: RoomStatRow) =>
+    r.first_activity_at != null && r.last_activity_at != null
+      ? r.last_activity_at - r.first_activity_at
+      : null;
 
   const withPlayers = data.rooms.filter((r) => players(r) >= 1);
-  const spans = data.activity
-    .filter((a) => Number(a.player_msgs) > 0)
-    .map((a) => a.last_ts - a.first_ts);
+  const played = data.rooms.filter((r) => (Number(r.player_inputs) || 0) > 0);
+  const spans = played.map(span).filter((x): x is number => x != null);
+  const peaks = withPlayers
+    .map((r) => r.peak_online)
+    .filter((x): x is number => x != null && x > 0);
 
   const reasons = new Map<string, number>();
   for (const r of data.rooms) {
@@ -276,18 +295,16 @@ export function summarizeStats(
   }
 
   const topRooms = withPlayers
-    .map((r) => {
-      const a = activityById.get(r.id);
-      return {
-        id: r.id,
-        code: r.code,
-        createdAt: r.created_at,
-        endedAt: r.ended_at,
-        players: players(r),
-        playerMessages: Number(a?.player_msgs) || 0,
-        activitySpanMs: a ? a.last_ts - a.first_ts : null,
-      };
-    })
+    .map((r) => ({
+      id: r.id,
+      code: r.code,
+      createdAt: r.created_at,
+      endedAt: r.ended_at,
+      players: players(r),
+      playerMessages: Number(r.player_inputs) || 0,
+      activitySpanMs: span(r),
+      peakOnline: r.peak_online ?? null,
+    }))
     .sort((a, b) => b.players - a.players || b.playerMessages - a.playerMessages)
     .slice(0, 10);
 
@@ -299,12 +316,15 @@ export function summarizeStats(
       roomsCreated: data.rooms.length,
       roomsWithPlayers: withPlayers.length,
       roomsMultiplayer: data.rooms.filter((r) => players(r) >= 2).length,
-      roomsWithPlayerActivity: data.activity.filter((a) => Number(a.player_msgs) > 0).length,
+      roomsWithPlayerActivity: played.length,
+      roomsActivityUnknown: withPlayers.filter((r) => r.player_inputs == null).length,
       playerJoins: Number(data.joinTotals.n) || 0,
       uniquePlayers: Number(data.joinTotals.d) || 0,
       playerMessages: data.messages.reduce((sum, r) => sum + (Number(r.n) || 0), 0),
+      roomInputs: data.rooms.reduce((sum, r) => sum + (Number(r.player_inputs) || 0), 0),
       medianPlayersPerActiveRoom: median(withPlayers.map(players)),
       medianActivitySpanMs: median(spans),
+      medianPeakOnline: median(peaks),
       openRooms: data.openRooms,
     },
     buckets: bucketStarts(w),

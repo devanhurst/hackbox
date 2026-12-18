@@ -84,6 +84,8 @@ export class Room extends Server<Env> {
   // Constructed in onStart, once `this.name` (the room code) has been set by
   // getServerByName — it isn't available at field-init time.
   private log!: MessageLog;
+  // Most players online at once this session; mirrored to rooms.peak_online.
+  private peakOnline = 0;
 
   async onStart() {
     this.settings = (await this.ctx.storage.get<RoomSettings>("settings")) ?? null;
@@ -96,6 +98,7 @@ export class Room extends Server<Env> {
 
     this.log = new MessageLog(this.ctx, this.env.DB, this.name, () => this.settings?.id ?? null);
     await this.log.init();
+    this.peakOnline = (await this.ctx.storage.get<number>("peak")) ?? 0;
 
     // Answer client keepalive pings at the edge without waking the DO from
     // hibernation. The client SDK sends "ping" on a ~25s interval to keep
@@ -154,6 +157,7 @@ export class Room extends Server<Env> {
         createdAt: !isRestore && typeof body.createdAt === "number" ? body.createdAt : Date.now(),
       };
       this.settings = settings;
+      this.peakOnline = 0;
       await this.ctx.storage.put("settings", settings);
       if (!settings.persistent) {
         await this.ctx.storage.setAlarm(settings.createdAt + ROOM_TTL_MS);
@@ -326,6 +330,7 @@ export class Room extends Server<Env> {
     if (!existing) await this.recordMemberJoined(record);
 
     connection.setState({ role: "member", userId, userName });
+    await this.recordPeakOnline();
 
     // Replay the member's last-known UI so a reconnecting player lands back on
     // their current screen instead of a blank one.
@@ -516,6 +521,21 @@ export class Room extends Server<Env> {
         .run();
     } catch (e) {
       console.error(`[relay ${this.name}] D1 room insert failed`, e);
+      return;
+    }
+    // Start the activity rollup at zero, so a room nobody plays reads as 0
+    // rather than unknown (NULL is for rooms from before the rollup). Kept out
+    // of the INSERT so the room is still recorded on a database the
+    // 0001_room_rollups migration hasn't reached yet.
+    try {
+      await this.env.DB.prepare(
+        `UPDATE rooms SET player_inputs = COALESCE(player_inputs, 0),
+           peak_online = COALESCE(peak_online, 0) WHERE id = ?`,
+      )
+        .bind(s.id)
+        .run();
+    } catch (e) {
+      console.error(`[relay ${this.name}] D1 room rollup init failed`, e);
     }
   }
 
@@ -591,6 +611,27 @@ export class Room extends Server<Env> {
         .run();
     } catch (e) {
       console.error(`[relay ${this.name}] D1 member insert failed`, e);
+    }
+  }
+
+  // Raises rooms.peak_online when this connect sets a new high. Writes only on a
+  // new peak, so it costs a D1 write per record, not per connect. Best-effort.
+  private async recordPeakOnline() {
+    const online = new Set<string>();
+    for (const conn of this.getConnections<ConnState>()) {
+      if (conn.state?.role === "member") online.add(conn.state.userId);
+    }
+    if (online.size <= this.peakOnline || !this.settings) return;
+    this.peakOnline = online.size;
+    await this.ctx.storage.put("peak", this.peakOnline);
+    try {
+      await this.env.DB.prepare(
+        `UPDATE rooms SET peak_online = MAX(COALESCE(peak_online, 0), ?) WHERE id = ?`,
+      )
+        .bind(this.peakOnline, this.settings.id)
+        .run();
+    } catch (e) {
+      console.error(`[relay ${this.name}] D1 peak update failed`, e);
     }
   }
 

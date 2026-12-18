@@ -11,6 +11,11 @@ export interface RoomRow {
   created_at: number;
   ended_at: number | null;
   end_reason: string | null;
+  // Durable activity rollup (db/migrations/0001); null = unknown.
+  player_inputs?: number | null;
+  first_activity_at?: number | null;
+  last_activity_at?: number | null;
+  peak_online?: number | null;
 }
 
 export interface MemberRow {
@@ -60,6 +65,10 @@ export function mapRow(r: RoomRow) {
     createdAt: r.created_at,
     endedAt: r.ended_at,
     endReason: r.end_reason,
+    playerInputs: r.player_inputs ?? null,
+    firstActivityAt: r.first_activity_at ?? null,
+    lastActivityAt: r.last_activity_at ?? null,
+    peakOnline: r.peak_online ?? null,
   };
 }
 

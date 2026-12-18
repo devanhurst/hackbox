@@ -80,7 +80,7 @@ const ISSUES_URL = "https://github.com/devanhurst/hackbox/issues";
           <li>
             <strong>Gameplay messages:</strong> the screens a Host sends to players and the inputs
             players send back (button presses, text answers and the like). These are kept for up to
-            30 days to help us diagnose bugs and abuse, then deleted automatically.
+            90 days to help us diagnose bugs and abuse, then deleted automatically.
           </li>
           <li>
             <strong>Technical data:</strong> our hosting provider, Cloudflare, processes standard

@@ -5,8 +5,10 @@
 //      WebSocket hibernation (an in-memory buffer would be lost), powers the
 //      live tail + in-room history, and lives and dies with the room.
 //   2. D1 `messages` — the same entries, *batched* so chatty change/state.member
-//      traffic doesn't amplify into per-message D1 writes. The permanent record;
-//      a daily relay cron purges rows past the retention window (see index.ts).
+//      traffic doesn't amplify into per-message D1 writes. A daily relay cron
+//      purges rows past the retention window (see index.ts); each flush also
+//      adds to the room's rollup columns (player_inputs, first/last_activity_at),
+//      which are kept forever.
 //
 // `seq` is a per-room-instance monotonic counter and the stable paging cursor
 // (timestamps collide under load), assigned synchronously in append() so
@@ -58,6 +60,24 @@ export function clampPayload(payload: unknown): unknown {
   }
   if (json.length <= MAX_PAYLOAD_BYTES) return payload;
   return { truncated: true, bytes: json.length, preview: json.slice(0, MAX_PAYLOAD_BYTES) };
+}
+
+// Per-flush contribution to the room's rollup columns (db/schema.sql): player
+// inputs are the frames players sent; activity spans every logged frame.
+export function rollupOf(entries: Pick<LoggedMessage, "direction" | "timestamp">[]): {
+  playerInputs: number;
+  firstAt: number;
+  lastAt: number;
+} {
+  let playerInputs = 0;
+  let firstAt = Infinity;
+  let lastAt = -Infinity;
+  for (const e of entries) {
+    if (e.direction === "member_to_host") playerInputs++;
+    if (e.timestamp < firstAt) firstAt = e.timestamp;
+    if (e.timestamp > lastAt) lastAt = e.timestamp;
+  }
+  return { playerInputs, firstAt, lastAt };
 }
 
 export class MessageLog {
@@ -167,6 +187,28 @@ export class MessageLog {
             ),
         );
       }
+
+      // Keep the room's durable rollup in step, in the same batch: the totals
+      // outlive the message rows, which the retention purge deletes.
+      const rollup = rollupOf(entries);
+      statements.push(
+        this.db
+          .prepare(
+            `UPDATE rooms SET
+               player_inputs = COALESCE(player_inputs, 0) + ?,
+               first_activity_at = MIN(COALESCE(first_activity_at, ?), ?),
+               last_activity_at = MAX(COALESCE(last_activity_at, ?), ?)
+             WHERE id = ?`,
+          )
+          .bind(
+            rollup.playerInputs,
+            rollup.firstAt,
+            rollup.firstAt,
+            rollup.lastAt,
+            rollup.lastAt,
+            roomId,
+          ),
+      );
 
       await this.db.batch(statements);
 

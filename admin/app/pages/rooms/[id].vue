@@ -116,22 +116,41 @@ const summaryTiles = computed(() => {
   const t = summary.value?.totals;
   if (!r || !t) return [];
   const active = players.value.filter((p) => p.msgs > 0).length;
+  // Once the message log has been purged, the room's own rollup still has the
+  // totals (null for rooms from before it was recorded).
+  const fromLog = t.frames > 0;
+  const firstAt = fromLog ? t.firstAt : r.firstActivityAt;
+  const lastAt = fromLog ? t.lastAt : r.lastActivityAt;
+  const inputs = fromLog ? t.playerMessages + t.playerChanges : r.playerInputs;
   return [
     {
       label: "Players",
       value: String(r.memberCount || r.members?.length || 0),
-      hint: `${active} sent input`,
+      hint:
+        r.peakOnline != null
+          ? `${r.peakOnline} online at peak`
+          : fromLog
+            ? `${active} sent input`
+            : "",
     },
     {
       label: "Player inputs",
-      value: fmtNumber(t.playerMessages + t.playerChanges),
-      hint: `${fmtNumber(t.playerMessages)} msg · ${fmtNumber(t.playerChanges)} change`,
+      value: fmtNumber(inputs),
+      hint: fromLog
+        ? `${fmtNumber(t.playerMessages)} msg · ${fmtNumber(t.playerChanges)} change`
+        : inputs == null
+          ? "not recorded for this room"
+          : "from the room's totals",
     },
-    { label: "Screens sent", value: fmtNumber(t.screens), hint: "host → player updates" },
+    {
+      label: "Screens sent",
+      value: fromLog ? fmtNumber(t.screens) : "—",
+      hint: fromLog ? "host → player updates" : "message log expired",
+    },
     {
       label: "Session",
-      value: t.firstAt && t.lastAt ? fmtDuration(t.lastAt - t.firstAt) : "—",
-      hint: t.firstAt ? "first → last frame" : "no activity recorded",
+      value: firstAt && lastAt ? fmtDuration(lastAt - firstAt) : "—",
+      hint: firstAt ? "first → last frame" : "no activity recorded",
     },
   ];
 });
@@ -345,6 +364,7 @@ const info = computed(() => {
   if (!r) return [];
   return [
     { k: "Players", v: `${r.onlineCount || 0} online / ${r.memberCount || 0} total` },
+    { k: "Peak online", v: r.peakOnline == null ? "—" : String(r.peakOnline) },
     { k: "DO alarm", v: alarmLabel(r) },
     { k: "hostId", v: r.hostId, mono: true },
     { k: "Created", v: fmt(r.createdAt) },
@@ -485,9 +505,9 @@ const info = computed(() => {
                   :height="150"
                 />
                 <p v-else class="text-sm text-muted">
-                  No activity recorded{{
-                    Date.now() - room.createdAt > 30 * 86_400_000
-                      ? " (message history is kept for 30 days)"
+                  No activity log{{
+                    Date.now() - room.createdAt > 90 * 86_400_000
+                      ? " (message history is kept for 90 days; the totals above are kept forever)"
                       : ""
                   }}.
                 </p>

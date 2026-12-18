@@ -12,7 +12,15 @@ CREATE TABLE IF NOT EXISTS rooms (
   closed          INTEGER NOT NULL DEFAULT 0,
   created_at      INTEGER NOT NULL,   -- unix ms
   ended_at        INTEGER,            -- null while active
-  end_reason      TEXT
+  end_reason      TEXT,
+  -- Durable activity rollup, kept forever (the message log behind it is purged
+  -- after 90 days). The relay adds to these on every message flush and on each
+  -- new high of players online. NULL = unknown: rooms from before the rollup
+  -- existed, whose messages were already gone. Added by migrations/0001.
+  player_inputs     INTEGER,          -- msg + change frames sent by players
+  first_activity_at INTEGER,          -- first logged frame, unix ms
+  last_activity_at  INTEGER,          -- last logged frame, unix ms
+  peak_online       INTEGER           -- most players connected at once
 );
 
 CREATE INDEX IF NOT EXISTS idx_rooms_created_at ON rooms (created_at DESC);
