@@ -1,163 +1,328 @@
 <script setup lang="ts">
-import type { AdminRoom, RoomsResponse } from "~/types";
+import type { Granularity, RangeKey, StatsResponse } from "~/types";
 
-useHead({ title: "hackbox admin" });
+useHead({ title: "Overview · hackbox admin" });
 
-const actions = useRoomActions();
 const apiUrl = useApi();
 const route = useRoute();
 const router = useRouter();
 
-// Filters live in the URL query so navigating into a room detail page and back
-// (browser back) restores the same view.
-type StatusFilter = "active" | "ended" | "all";
-const statusItems = [
-  { label: "Active", value: "active" },
-  { label: "Ended", value: "ended" },
-  { label: "All", value: "all" },
+const COLORS = {
+  empty: "#52525b", // context gray: rooms nobody joined
+  solo: "#6a4ce2",
+  multi: "#9887ef",
+  main: "#9887ef",
+  aqua: "#00a888",
+};
+
+const rangeItems = [
+  { label: "Last 24 hours", value: "24h" },
+  { label: "Last 7 days", value: "7d" },
+  { label: "Last 30 days", value: "30d" },
+  { label: "Last 90 days", value: "90d" },
+  { label: "Last 365 days", value: "365d" },
 ];
-const statusFilter = ref<StatusFilter>(
-  (["active", "ended", "all"] as const).includes(route.query.status as StatusFilter)
-    ? (route.query.status as StatusFilter)
-    : "active",
+const RANGE_KEYS = rangeItems.map((r) => r.value);
+
+// Filters live in the URL so a reload or a back-navigation restores the view.
+const range = ref<RangeKey>(
+  RANGE_KEYS.includes(route.query.range as string) ? (route.query.range as RangeKey) : "7d",
 );
-// `codeInput` is bound to the search box; `codeQuery` is the debounced value sent
-// to the server so we don't refetch on every keystroke.
-const codeInput = ref(typeof route.query.code === "string" ? route.query.code : "");
-const codeQuery = ref(codeInput.value.trim());
-let codeDebounce: ReturnType<typeof setTimeout> | null = null;
-watch(codeInput, (v) => {
-  if (codeDebounce) clearTimeout(codeDebounce);
-  codeDebounce = setTimeout(() => {
-    codeQuery.value = v.trim();
-  }, 300);
+const granularity = ref<Granularity>(
+  route.query.by === "hour" || route.query.by === "day"
+    ? route.query.by
+    : range.value === "24h"
+      ? "hour"
+      : "day",
+);
+const hourlyAllowed = computed(() => range.value === "24h" || range.value === "7d");
+watch(range, (r) => {
+  if (r === "24h") granularity.value = "hour";
+  else if (!hourlyAllowed.value) granularity.value = "day";
+});
+const granularityItems = computed(() => [
+  { label: "Hourly", value: "hour", disabled: !hourlyAllowed.value },
+  { label: "Daily", value: "day" },
+]);
+watch([range, granularity], ([r, g]) => {
+  router.replace({ query: { ...(r === "7d" ? {} : { range: r }), by: g } });
 });
 
-// Mirror the active filters into the URL query (without adding history entries).
-watch([statusFilter, codeQuery], ([status, code]) => {
-  router.replace({
-    query: {
-      ...(status === "active" ? {} : { status }),
-      ...(code ? { code } : {}),
-    },
-  });
-});
-
-const { data, refresh, status } = await useFetch<RoomsResponse>(apiUrl("rooms"), {
-  query: { status: statusFilter, code: codeQuery },
+const { data, refresh, status } = await useFetch<StatsResponse>(apiUrl("stats"), {
+  query: { range, granularity, tz: new Date().getTimezoneOffset() },
   server: false,
 });
-const rooms = computed(() => data.value?.rooms ?? []);
+const stats = computed(() => (data.value && !data.value.error ? data.value : null));
 const loading = computed(() => status.value === "pending");
 
-async function reviveRoom(id: string) {
-  if (await actions.reviveRoom(id)) refresh();
+const size = computed(() => stats.value?.window.size ?? 3_600_000);
+const isHourly = computed(() => size.value < 86_400_000);
+const labels = computed(() =>
+  (stats.value?.buckets ?? []).map((t) =>
+    isHourly.value
+      ? `${fmtBucket(t, size.value)} – ${fmtBucket(t + size.value, size.value, false)}`
+      : fmtBucket(t, size.value),
+  ),
+);
+const axisLabels = computed(() =>
+  (stats.value?.buckets ?? []).map((t) =>
+    isHourly.value && range.value === "24h"
+      ? fmtBucket(t, size.value, false)
+      : fmtBucket(t, 86_400_000),
+  ),
+);
+
+// Buckets wholly before the relay's message retention have no message data.
+const missingMessagesBefore = computed(() => {
+  const s = stats.value;
+  if (!s) return 0;
+  return s.buckets.filter((t) => t + s.window.size <= s.messagesSince).length;
+});
+
+const t = computed(() => stats.value?.totals);
+const tiles = computed(() => {
+  const x = t.value;
+  if (!x) return [];
+  return [
+    {
+      label: "Rooms created",
+      value: fmtNumber(x.roomsCreated),
+      hint: `${fmtNumber(x.openRooms)} open right now`,
+    },
+    {
+      label: "Rooms with players",
+      value: fmtNumber(x.roomsWithPlayers),
+      hint: `${fmtPercent(x.roomsWithPlayers, x.roomsCreated)} of rooms created`,
+    },
+    {
+      label: "Multiplayer rooms",
+      value: fmtNumber(x.roomsMultiplayer),
+      hint: `2+ players · ${fmtPercent(x.roomsMultiplayer, x.roomsCreated)}`,
+    },
+    {
+      label: "Rooms played",
+      value: fmtNumber(x.roomsWithPlayerActivity),
+      hint: "a player sent input in range",
+    },
+    {
+      label: "Unique players",
+      value: fmtNumber(x.uniquePlayers),
+      hint: `${fmtNumber(x.playerJoins)} room joins`,
+    },
+    { label: "Player inputs", value: fmtNumber(x.playerMessages), hint: "msg + change frames" },
+    {
+      label: "Players per room",
+      value: x.medianPlayersPerActiveRoom == null ? "—" : String(x.medianPlayersPerActiveRoom),
+      hint: "median, rooms with players",
+    },
+    {
+      label: "Session length",
+      value: fmtDuration(x.medianActivitySpanMs),
+      hint: "median first→last frame, played rooms",
+    },
+  ];
+});
+
+const roomsSeries = computed(() => {
+  const s = stats.value?.series;
+  if (!s) return [];
+  return [
+    { key: "empty", label: "No players", color: COLORS.empty, values: s.roomsEmpty },
+    { key: "solo", label: "1 player", color: COLORS.solo, values: s.roomsSolo },
+    { key: "multi", label: "2+ players", color: COLORS.multi, values: s.roomsMulti },
+  ];
+});
+
+function openBucket(i: number) {
+  const s = stats.value;
+  if (!s) return;
+  const from = s.buckets[i]!;
+  router.push({ path: "/rooms", query: { status: "all", from, to: from + s.window.size } });
 }
 
-const pendingDelete = ref<AdminRoom | null>(null);
-const deleting = ref(false);
-async function confirmDelete() {
-  if (!pendingDelete.value) return;
-  deleting.value = true;
-  const ok = await actions.deleteRoom(pendingDelete.value.id);
-  deleting.value = false;
-  if (ok) {
-    pendingDelete.value = null;
-    refresh();
-  }
-}
-
-const auto = ref(true);
-let timer: ReturnType<typeof setInterval> | null = null;
-function syncTimer() {
-  if (timer) clearInterval(timer);
-  timer = auto.value ? setInterval(() => refresh(), 5000) : null;
-}
-watch(auto, syncTimer);
-onMounted(syncTimer);
-onBeforeUnmount(() => {
-  if (timer) clearInterval(timer);
-  if (codeDebounce) clearTimeout(codeDebounce);
+const retentionNote = computed(() => {
+  const s = stats.value;
+  if (!s || s.messagesSince <= s.window.start) return "";
+  return `Message history is kept for 30 days, so message-based numbers start ${fmt(s.messagesSince)}.`;
 });
 </script>
 
 <template>
-  <div class="min-h-screen">
-    <header
-      class="sticky top-0 z-10 bg-primary px-4 py-3 text-lg font-extrabold text-white sm:px-5"
-    >
-      hackbox admin
-    </header>
-
-    <main class="mx-auto max-w-6xl space-y-3 p-4 sm:p-5">
-      <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-        <h2 class="text-sm font-semibold uppercase tracking-wide text-primary-400">
-          Rooms ({{ rooms.length }})
-        </h2>
-        <div class="flex flex-wrap items-center gap-2 sm:gap-3">
-          <UInput
-            v-model="codeInput"
-            icon="i-lucide-search"
-            placeholder="Search code"
-            class="min-w-0 flex-1 sm:w-40 sm:flex-none"
-            :loading="loading && !!codeInput"
-          />
-          <USelect v-model="statusFilter" :items="statusItems" class="w-28 sm:w-32" />
-          <USwitch v-model="auto" label="auto-refresh (5s)" />
-          <UButton
-            color="neutral"
-            variant="subtle"
-            icon="i-lucide-refresh-cw"
-            :loading="loading"
-            class="ml-auto sm:ml-0"
-            @click="refresh()"
-          >
-            Refresh
-          </UButton>
-        </div>
-      </div>
-
-      <UCard :ui="{ body: 'p-0 sm:p-0' }">
-        <RoomsTable
-          :rooms="rooms"
+  <main class="mx-auto max-w-6xl space-y-4 p-4 sm:p-5">
+    <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <h2 class="text-sm font-semibold uppercase tracking-wide text-primary-400">Overview</h2>
+      <div class="flex flex-wrap items-center gap-2">
+        <USelect v-model="range" :items="rangeItems" class="w-40" />
+        <USelect v-model="granularity" :items="granularityItems" class="w-28" />
+        <UButton
+          color="neutral"
+          variant="subtle"
+          icon="i-lucide-refresh-cw"
           :loading="loading"
-          @revive="reviveRoom"
-          @remove="pendingDelete = $event"
+          @click="refresh()"
+        >
+          Refresh
+        </UButton>
+      </div>
+    </div>
+
+    <UAlert
+      v-if="data?.error"
+      color="error"
+      variant="subtle"
+      title="Couldn't load stats"
+      :description="data.error"
+    />
+
+    <div v-if="!stats && loading" class="text-muted">Loading…</div>
+
+    <template v-if="stats">
+      <div class="grid grid-cols-2 gap-3 md:grid-cols-4">
+        <StatTile v-for="tile in tiles" :key="tile.label" v-bind="tile" />
+      </div>
+      <p v-if="retentionNote" class="text-xs text-muted">{{ retentionNote }}</p>
+
+      <UCard>
+        <BarChart
+          title="Rooms created"
+          description="By how many players ever joined. Click a bar to list those rooms."
+          :labels="labels"
+          :axis-labels="axisLabels"
+          :series="roomsSeries"
+          :height="200"
+          clickable
+          @select="openBucket"
         />
       </UCard>
-    </main>
 
-    <UModal
-      :open="!!pendingDelete"
-      title="Delete room"
-      @update:open="
-        (v: boolean) => {
-          if (!v) pendingDelete = null;
-        }
-      "
-    >
-      <template #body>
-        <p class="text-sm">
-          Delete room <strong>{{ pendingDelete?.code }}</strong> entirely? This destroys the live
-          room (freeing its code) and removes it and its members from history. This cannot be
-          undone.
-        </p>
-      </template>
-      <template #footer>
-        <div class="ml-auto flex gap-2">
-          <UButton
-            color="neutral"
-            variant="ghost"
-            @click="
-              () => {
-                pendingDelete = null;
-              }
+      <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <UCard>
+          <BarChart
+            title="Rooms in play"
+            description="Rooms where a player sent input during the period"
+            :labels="labels"
+            :axis-labels="axisLabels"
+            :series="[
+              {
+                key: 'active',
+                label: 'Rooms',
+                color: COLORS.main,
+                values: stats.series.activeRooms,
+              },
+            ]"
+            :missing-before="missingMessagesBefore"
+            missing-label="Before message retention"
+          />
+        </UCard>
+        <UCard>
+          <BarChart
+            title="Player inputs"
+            description="msg and change frames sent by players"
+            :labels="labels"
+            :axis-labels="axisLabels"
+            :series="[
+              {
+                key: 'msgs',
+                label: 'Inputs',
+                color: COLORS.main,
+                values: stats.series.playerMessages,
+              },
+            ]"
+            :missing-before="missingMessagesBefore"
+            missing-label="Before message retention"
+          />
+        </UCard>
+        <UCard>
+          <BarChart
+            title="Players joining"
+            description="Distinct players who joined a room during the period"
+            :labels="labels"
+            :axis-labels="axisLabels"
+            :series="[
+              {
+                key: 'players',
+                label: 'Players',
+                color: COLORS.aqua,
+                values: stats.series.uniquePlayers,
+              },
+            ]"
+          />
+        </UCard>
+        <UCard>
+          <BarChart
+            title="Players per room"
+            description="Rooms created in range, by how many players ever joined"
+            :labels="
+              stats.playersPerRoom.map((b) => `${b.label} player${b.label === '1' ? '' : 's'}`)
             "
-            >Cancel</UButton
-          >
-          <UButton color="error" :loading="deleting" @click="confirmDelete">Delete</UButton>
-        </div>
-      </template>
-    </UModal>
-  </div>
+            :axis-labels="stats.playersPerRoom.map((b) => b.label)"
+            :series="[
+              {
+                key: 'rooms',
+                label: 'Rooms',
+                color: COLORS.main,
+                values: stats.playersPerRoom.map((b) => b.rooms),
+              },
+            ]"
+          />
+        </UCard>
+      </div>
+
+      <div class="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <UCard>
+          <h3 class="mb-2 text-sm font-semibold text-highlighted">Biggest rooms</h3>
+          <p v-if="stats.topRooms.length === 0" class="text-sm text-muted">
+            No rooms with players in this range.
+          </p>
+          <table v-else class="w-full text-sm">
+            <thead class="text-xs text-muted">
+              <tr>
+                <th class="py-1 text-left font-medium">Room</th>
+                <th class="py-1 text-left font-medium">Created</th>
+                <th class="py-1 text-right font-medium">Players</th>
+                <th class="py-1 text-right font-medium">Inputs</th>
+                <th class="py-1 text-right font-medium">Session</th>
+              </tr>
+            </thead>
+            <tbody class="tabular-nums">
+              <tr v-for="r in stats.topRooms" :key="r.id" class="border-t border-default">
+                <td class="py-1.5">
+                  <ULink
+                    :to="`/rooms/${r.id}`"
+                    class="font-bold tracking-wider text-primary hover:underline"
+                  >
+                    {{ r.code }}
+                  </ULink>
+                </td>
+                <td class="py-1.5 text-muted">{{ fmt(r.createdAt) }}</td>
+                <td class="py-1.5 text-right">{{ r.players }}</td>
+                <td class="py-1.5 text-right">{{ fmtNumber(r.playerMessages) }}</td>
+                <td class="py-1.5 text-right text-muted">{{ fmtDuration(r.activitySpanMs) }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </UCard>
+
+        <UCard>
+          <h3 class="mb-2 text-sm font-semibold text-highlighted">How rooms ended</h3>
+          <p class="mb-2 text-xs text-muted">Rooms created in range</p>
+          <table class="w-full text-sm">
+            <tbody class="tabular-nums">
+              <tr
+                v-for="r in stats.endReasons"
+                :key="r.reason"
+                class="border-t border-default first:border-0"
+              >
+                <td class="py-1.5">{{ r.reason }}</td>
+                <td class="py-1.5 text-right">{{ fmtNumber(r.rooms) }}</td>
+                <td class="py-1.5 text-right text-muted">
+                  {{ fmtPercent(r.rooms, stats.totals.roomsCreated) }}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </UCard>
+      </div>
+    </template>
+  </main>
 </template>

@@ -7,8 +7,11 @@ import {
   fetchLiveMessages,
   fetchLivePresence,
   fetchMembers,
-  fetchMembersByRoom,
+  chunkIds,
   fetchMessageHistory,
+  fetchRoomCounts,
+  matchesFilter,
+  parseMessageFilter,
   mapRow,
   overlayPresence,
   parseMetadata,
@@ -18,7 +21,7 @@ import {
 
 // A mock D1: every prepare().bind().all() records the (sql, binds) it was called
 // with and returns whatever the handler produces for those binds.
-function mockDb(handler: (binds: unknown[]) => unknown[]) {
+function mockDb(handler: (binds: unknown[], sql: string) => unknown[]) {
   const queries: Array<{ sql: string; binds: unknown[] }> = [];
   const db = {
     prepare(sql: string) {
@@ -27,7 +30,7 @@ function mockDb(handler: (binds: unknown[]) => unknown[]) {
           return {
             all: async () => {
               queries.push({ sql, binds });
-              return { results: handler(binds) };
+              return { results: handler(binds, sql) };
             },
           };
         },
@@ -102,54 +105,90 @@ describe("fetchMembers", () => {
         user_id: "u1",
         user_name: "ALICE",
         metadata: JSON.stringify({ twitch: { username: "al" } }),
+        created_at: 100,
       },
-      { user_id: "u2", user_name: "BOB", metadata: null },
+      { user_id: "u2", user_name: "BOB", metadata: null, created_at: 200 },
     ]);
 
     const members = await fetchMembers(db, "room-1");
 
     expect(queries[0]!.binds).toEqual(["room-1"]);
     expect(members).toEqual([
-      { userId: "u1", userName: "ALICE", twitch: "al", online: false },
-      { userId: "u2", userName: "BOB", twitch: null, online: false },
+      { userId: "u1", userName: "ALICE", twitch: "al", online: false, joinedAt: 100 },
+      { userId: "u2", userName: "BOB", twitch: null, online: false, joinedAt: 200 },
     ]);
   });
 });
 
-describe("fetchMembersByRoom", () => {
+describe("chunkIds", () => {
+  it("splits ids under the 90-variable D1 cap", () => {
+    const ids = Array.from({ length: 200 }, (_, i) => `r${i}`);
+    expect(chunkIds(ids).map((c) => c.length)).toEqual([90, 90, 20]);
+    expect(chunkIds([])).toEqual([]);
+  });
+});
+
+describe("fetchRoomCounts", () => {
   it("does not query when there are no room ids", async () => {
     const { db, queries } = mockDb(() => []);
-    const byRoom = await fetchMembersByRoom(db, []);
-    expect(byRoom.size).toBe(0);
+    const counts = await fetchRoomCounts(db, []);
+    expect(counts.size).toBe(0);
     expect(queries).toHaveLength(0);
   });
 
-  it("chunks ids under the 90-variable D1 cap and merges every room's roster", async () => {
+  it("chunks ids under the 90-variable D1 cap and merges member + message counts", async () => {
     const ids = Array.from({ length: 200 }, (_, i) => `room-${i}`);
-    // One member per requested room id in each chunk.
-    const { db, queries } = mockDb((binds) =>
-      binds.map((id) => ({ room_id: id, user_id: `u-${id}`, user_name: "X", metadata: null })),
+    const { db, queries } = mockDb((binds, sql) =>
+      sql.includes("FROM members")
+        ? binds.map((id) => ({ room_id: id, n: 3 }))
+        : binds.filter((id) => id === "room-5").map((id) => ({ room_id: id, n: 42, last_ts: 999 })),
     );
 
-    const byRoom = await fetchMembersByRoom(db, ids);
+    const counts = await fetchRoomCounts(db, ids);
 
-    // 200 ids / 90 per chunk => 3 statements (90 + 90 + 20).
-    expect(queries.map((q) => q.binds.length)).toEqual([90, 90, 20]);
+    // 200 ids / 90 per chunk => 3 chunks × (members + messages) statements.
+    expect(queries).toHaveLength(6);
     expect(Math.max(...queries.map((q) => q.binds.length))).toBeLessThanOrEqual(90);
-    expect(byRoom.size).toBe(200);
-    expect(byRoom.get("room-0")).toEqual([
-      { userId: "u-room-0", userName: "X", twitch: null, online: false },
-    ]);
-    expect(byRoom.get("room-199")).toHaveLength(1);
+    expect(counts.size).toBe(200);
+    expect(counts.get("room-5")).toEqual({ members: 3, playerMessages: 42, lastActivityAt: 999 });
+    // A room with no messages still gets its member count and a null activity.
+    expect(counts.get("room-199")).toEqual({ members: 3, playerMessages: 0, lastActivityAt: null });
+  });
+});
+
+describe("parseMessageFilter / matchesFilter", () => {
+  const msg = (over: Partial<AdminMessage>): AdminMessage => ({
+    seq: 1,
+    direction: "member_to_host",
+    type: "msg",
+    from: "u1",
+    to: null,
+    event: "buzz",
+    payload: null,
+    timestamp: 1,
+    ...over,
   });
 
-  it("groups multiple members under the same room id", async () => {
-    const { db } = mockDb(() => [
-      { room_id: "r1", user_id: "a", user_name: "A", metadata: null },
-      { room_id: "r1", user_id: "b", user_name: "B", metadata: null },
-    ]);
-    const byRoom = await fetchMembersByRoom(db, ["r1"]);
-    expect(byRoom.get("r1")).toHaveLength(2);
+  it("parses types, user and event, dropping unknown types", () => {
+    expect(parseMessageFilter({ type: "msg,bogus", user: "u1", event: "buzz" })).toEqual({
+      types: ["msg"],
+      user: "u1",
+      event: "buzz",
+    });
+  });
+
+  it("treats no types, or every type, as no type filter", () => {
+    expect(parseMessageFilter({}).types).toBeUndefined();
+    expect(parseMessageFilter({ type: "msg,change,state.member" }).types).toBeUndefined();
+    expect(parseMessageFilter({ user: "" }).user).toBeUndefined();
+  });
+
+  it("matches on type, sender-or-recipient and event", () => {
+    expect(matchesFilter(msg({}), {})).toBe(true);
+    expect(matchesFilter(msg({}), { types: ["change"] })).toBe(false);
+    expect(matchesFilter(msg({ from: null, to: "u1" }), { user: "u1" })).toBe(true);
+    expect(matchesFilter(msg({}), { user: "u2" })).toBe(false);
+    expect(matchesFilter(msg({}), { event: "other" })).toBe(false);
   });
 });
 
@@ -195,6 +234,20 @@ describe("fetchMessageHistory", () => {
     expect(messages[2]!.payload).toEqual({ ui: 1 }); // JSON parsed
     expect(messages[1]!.payload).toBe("not json"); // non-JSON falls back to the raw string
     expect(messages[0]!.payload).toBeNull(); // null stays null
+  });
+
+  it("adds the filter clauses and their binds ahead of the limit", async () => {
+    const { db, queries } = mockDb(() => []);
+    await fetchMessageHistory(db, "room-1", 10, 50, {
+      types: ["msg", "change"],
+      user: "u1",
+      event: "buzz",
+    });
+    const q = queries[0]!;
+    expect(q.sql).toContain("type IN (?,?)");
+    expect(q.sql).toContain("(from_user = ? OR to_user = ?)");
+    expect(q.sql).toContain("event = ?");
+    expect(q.binds).toEqual(["room-1", 10, "msg", "change", "u1", "u1", "buzz", 50]);
   });
 });
 

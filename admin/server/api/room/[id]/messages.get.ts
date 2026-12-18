@@ -1,14 +1,29 @@
 import {
+  type AdminMessage,
   enrichMessageNames,
   fetchLiveMessages,
+  fetchMaxSeq,
   fetchMembers,
   fetchMessageHistory,
+  fetchMessagesAfter,
+  matchesFilter,
+  parseMessageFilter,
 } from "../../../utils/rooms";
 
-// Two query modes:
-//   ?since=<seq>            live tail from the relay's DO buffer (active rooms)
-//   ?before=<seq>&limit=<n> permanent history from D1, newest-first page
-// Both return messages oldest-first (ascending seq).
+// Two query modes, both returning messages oldest-first (ascending seq):
+//
+//   ?before=<seq>&limit=<n>  a page of permanent history from D1, newest-first
+//                            (the monitor's first page and "load older"), plus
+//                            `cursor`: the highest seq in D1, where the live
+//                            tail continues from.
+//   ?since=<seq>             the tail after `seq`: from the relay DO's buffer
+//                            while the room is live (it holds frames not yet
+//                            flushed to D1), else from D1.
+//
+// Optional filters on both: type=msg,change,state.member · user=<userId>
+// (sender or recipient) · event=<name>. History is filtered in SQL; the live
+// tail is filtered here, and its `cursor` is the last seq *scanned*, so the
+// next poll never re-reads frames the filter dropped.
 function intParam(v: unknown, fallback: number): number {
   const n = Number(Array.isArray(v) ? v[0] : v);
   return Number.isFinite(n) ? n : fallback;
@@ -19,6 +34,7 @@ export default defineEventHandler(async (event) => {
   const id = getRouterParam(event, "id") ?? "";
   const query = getQuery(event);
   const limit = Math.min(Math.max(intParam(query.limit, 200), 1), 500);
+  const filter = parseMessageFilter(query);
 
   const room = await env.DB.prepare(`SELECT code, ended_at FROM rooms WHERE id = ?`)
     .bind(id)
@@ -33,33 +49,32 @@ export default defineEventHandler(async (event) => {
   const members = await fetchMembers(env.DB, id);
   const nameById = new Map(members.map((m) => [m.userId, m.userName]));
 
-  if (query.before !== undefined) {
+  if (query.since === undefined) {
     const before = intParam(query.before, Number.MAX_SAFE_INTEGER);
-    const messages = enrichMessageNames(
-      await fetchMessageHistory(env.DB, id, before, limit),
-      nameById,
-    );
-    return { messages, source: "history" as const, hasMore: messages.length === limit };
+    const [messages, cursor] = await Promise.all([
+      fetchMessageHistory(env.DB, id, before, limit, filter),
+      fetchMaxSeq(env.DB, id),
+    ]);
+    enrichMessageNames(messages, nameById);
+    return { messages, cursor, source: "history" as const, hasMore: messages.length === limit };
   }
 
+  const since = intParam(query.since, -1);
+  let scanned: AdminMessage[] | null = null;
+  let source: "live" | "history" = "history";
   if (room.ended_at == null) {
-    const since = intParam(query.since, -1);
     const live = await fetchLiveMessages(env, room.code, since, limit);
     if (live) {
-      enrichMessageNames(live.messages, nameById);
-      return { ...live, source: "live" as const };
+      scanned = live.messages;
+      source = "live";
     }
   }
+  scanned ??= await fetchMessagesAfter(env.DB, id, since, limit);
 
+  const cursor = scanned.length ? scanned[scanned.length - 1]!.seq : since;
   const messages = enrichMessageNames(
-    await fetchMessageHistory(env.DB, id, Number.MAX_SAFE_INTEGER, limit),
+    scanned.filter((m) => matchesFilter(m, filter)),
     nameById,
   );
-  return {
-    messages,
-    nextSeq: messages.length ? messages[messages.length - 1]!.seq + 1 : 0,
-    oldestSeq: messages.length ? messages[0]!.seq : null,
-    source: "history" as const,
-    hasMore: messages.length === limit,
-  };
+  return { messages, cursor, source, hasMore: scanned.length === limit };
 });

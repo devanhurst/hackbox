@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { h, resolveComponent } from "vue";
 import type { TableColumn } from "@nuxt/ui";
-import type { AdminMember, AdminRoom, LivePresence, RoomResponse } from "~/types";
+import type { AdminMember, AdminRoom, LivePresence, RoomResponse, RoomSummary } from "~/types";
+import type { MonitorFilter } from "~/components/RoomMonitor.vue";
 
 const route = useRoute();
 const router = useRouter();
@@ -32,7 +33,15 @@ const sorting = ref([
   { id: "userName", desc: false },
 ]);
 
-const memberColumns: TableColumn<AdminMember>[] = [
+// A roster row joined with what that player did (from the summary).
+type PlayerRow = AdminMember & {
+  msgs: number;
+  changes: number;
+  screens: number;
+  lastActiveAt: number | null;
+};
+
+const memberColumns: TableColumn<PlayerRow>[] = [
   {
     accessorKey: "online",
     header: ({ column }) =>
@@ -57,9 +66,153 @@ const memberColumns: TableColumn<AdminMember>[] = [
         onClick: () => column.toggleSorting(column.getIsSorted() === "asc"),
       }),
   },
+  { accessorKey: "joinedAt", header: "Joined" },
+  {
+    accessorKey: "msgs",
+    header: ({ column }) =>
+      h(UButton, {
+        color: "neutral",
+        variant: "ghost",
+        label: "Inputs",
+        icon: sortIcon(column.getIsSorted()),
+        class: "-mx-2.5",
+        onClick: () => column.toggleSorting(column.getIsSorted() === "asc"),
+      }),
+  },
+  { accessorKey: "screens", header: "Screens" },
+  { accessorKey: "lastActiveAt", header: "Last input" },
   { accessorKey: "twitch", header: "Twitch" },
   { accessorKey: "userId", header: "User ID" },
+  { id: "actions", header: "" },
 ];
+
+// ── What happened: aggregates from the room's D1 message log ──
+const summary = ref<RoomSummary | null>(null);
+async function loadSummary(id: string) {
+  try {
+    const s = await $fetch<RoomSummary>(apiUrl(`room/${encodeURIComponent(id)}/summary`));
+    if (roomId.value === id) summary.value = s;
+  } catch {
+    /* the summary is an extra; the page works without it */
+  }
+}
+
+const players = computed<PlayerRow[]>(() => {
+  const byId = new Map((summary.value?.players ?? []).map((p) => [p.userId, p]));
+  return (room.value?.members ?? []).map((m) => {
+    const p = byId.get(m.userId);
+    return {
+      ...m,
+      msgs: (p?.msgs ?? 0) + (p?.changes ?? 0),
+      changes: p?.changes ?? 0,
+      screens: p?.screens ?? 0,
+      lastActiveAt: p?.lastActiveAt ?? null,
+    };
+  });
+});
+
+const summaryTiles = computed(() => {
+  const r = room.value;
+  const t = summary.value?.totals;
+  if (!r || !t) return [];
+  const active = players.value.filter((p) => p.msgs > 0).length;
+  return [
+    {
+      label: "Players",
+      value: String(r.memberCount || r.members?.length || 0),
+      hint: `${active} sent input`,
+    },
+    {
+      label: "Player inputs",
+      value: fmtNumber(t.playerMessages + t.playerChanges),
+      hint: `${fmtNumber(t.playerMessages)} msg · ${fmtNumber(t.playerChanges)} change`,
+    },
+    { label: "Screens sent", value: fmtNumber(t.screens), hint: "host → player updates" },
+    {
+      label: "Session",
+      value: t.firstAt && t.lastAt ? fmtDuration(t.lastAt - t.firstAt) : "—",
+      hint: t.firstAt ? "first → last frame" : "no activity recorded",
+    },
+  ];
+});
+
+const chart = computed(() => {
+  const c = summary.value?.chart;
+  if (!c) return null;
+  const labels = c.fromPlayers.map(
+    (_, i) => `${fmt(c.start + i * c.size)} · +${fmtDuration(i * c.size)}`,
+  );
+  const axisLabels = c.fromPlayers.map((_, i) =>
+    i === 0 ? "start" : `+${fmtDuration(i * c.size)}`,
+  );
+  return {
+    labels,
+    axisLabels,
+    bucket: fmtDuration(c.size),
+    series: [
+      { key: "players", label: "From players", color: "#9887ef", values: c.fromPlayers },
+      { key: "host", label: "From host", color: "#00a888", values: c.fromHost },
+    ],
+  };
+});
+
+// Lifecycle as a readable story: created → joins → activity → end. Long
+// join runs collapse so a 100-player room doesn't bury the rest.
+const timeline = computed(() => {
+  const r = room.value;
+  if (!r) return [];
+  const items: { at: number; icon: string; text: string; muted?: boolean }[] = [];
+  items.push({ at: r.createdAt, icon: "i-lucide-plus", text: "Room created" });
+  const joins = (r.members ?? [])
+    .filter((m) => m.joinedAt)
+    .sort((a, b) => a.joinedAt! - b.joinedAt!);
+  const shown = joins.length > 8 ? joins.slice(0, 6) : joins;
+  for (const m of shown) {
+    items.push({
+      at: m.joinedAt!,
+      icon: "i-lucide-user-plus",
+      text: `${m.userName || m.userId} joined`,
+    });
+  }
+  if (joins.length > shown.length) {
+    const rest = joins.slice(shown.length);
+    items.push({
+      at: rest[0]!.joinedAt!,
+      icon: "i-lucide-users",
+      text: `${rest.length} more joined, until ${fmt(rest[rest.length - 1]!.joinedAt)}`,
+      muted: true,
+    });
+  }
+  const t = summary.value?.totals;
+  const inputs = (summary.value?.players ?? [])
+    .map((p) => p.firstActiveAt)
+    .filter((x): x is number => x != null);
+  if (inputs.length) {
+    items.push({
+      at: Math.min(...inputs),
+      icon: "i-lucide-mouse-pointer-click",
+      text: "First player input",
+    });
+  }
+  if (t?.lastAt)
+    items.push({ at: t.lastAt, icon: "i-lucide-activity", text: "Last recorded activity" });
+  if (r.endedAt) {
+    items.push({ at: r.endedAt, icon: "i-lucide-flag", text: `Ended (${r.endReason || "ended"})` });
+  } else if (!r.persistent && r.expiresAt) {
+    items.push({ at: r.expiresAt, icon: "i-lucide-timer", text: "Expires", muted: true });
+  }
+  return items.sort((a, b) => a.at - b.at);
+});
+
+// The activity log's filter; the players and events tables point it.
+const ALL_TYPES = ["msg", "change", "state.member"] as const;
+const logFilter = ref<MonitorFilter>({ types: [...ALL_TYPES], user: null, event: null });
+const monitorEl = ref<HTMLElement | null>(null);
+function showInLog(f: Partial<MonitorFilter>) {
+  logFilter.value = { types: [...ALL_TYPES], user: null, event: null, ...f };
+  monitorEl.value?.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+const eventNames = computed(() => [...new Set((summary.value?.events ?? []).map((e) => e.event))]);
 
 const edit = reactive({ twitchRequired: false, persistent: false, closed: false });
 const saving = ref(false);
@@ -104,6 +257,7 @@ function applyPresence(p: LivePresence) {
       };
       list.push(m);
       byId.set(lm.userId, m);
+      r.memberCount = list.length;
     }
   }
   const online = new Set(p.members.filter((m) => m.online).map((m) => m.userId));
@@ -120,9 +274,12 @@ function stopPresence() {
   presenceTimer = null;
 }
 
+let presenceTicks = 0;
 async function pollPresence() {
   const r = room.value;
   if (!r || !isLive(r)) return;
+  // The summary is heavier (D1 aggregates); refresh it every ~15s.
+  if (++presenceTicks % 8 === 0) loadSummary(r.id);
   try {
     const p = await $fetch<LivePresence>(apiUrl(`room/${encodeURIComponent(r.id)}/live`));
     applyPresence(p);
@@ -144,7 +301,8 @@ function syncPresence() {
 // Reload the durable roster + settings, then resync the presence poll (room
 // liveness can change across a reload — e.g. after a revive).
 async function reload(id: string) {
-  await load(id);
+  summary.value = null;
+  await Promise.all([load(id), loadSummary(id)]);
   syncPresence();
 }
 
@@ -172,21 +330,21 @@ async function destroy() {
   deleting.value = true;
   const ok = await actions.deleteRoom(room.value.id);
   deleting.value = false;
-  if (ok) router.push("/");
+  if (ok) router.push("/rooms");
 }
 
 // Prefer browser back so the list's filters and scroll position survive the round
 // trip; fall back to the list root when the detail page was opened directly.
 function goBack() {
   if (window.history.length > 1) router.back();
-  else router.push("/");
+  else router.push("/rooms");
 }
 
 const info = computed(() => {
   const r = room.value;
   if (!r) return [];
   return [
-    { k: "Members", v: `${r.onlineCount || 0} online / ${r.memberCount || 0} total` },
+    { k: "Players", v: `${r.onlineCount || 0} online / ${r.memberCount || 0} total` },
     { k: "DO alarm", v: alarmLabel(r) },
     { k: "hostId", v: r.hostId, mono: true },
     { k: "Created", v: fmt(r.createdAt) },
@@ -197,24 +355,23 @@ const info = computed(() => {
 </script>
 
 <template>
-  <div class="min-h-screen">
-    <header
-      class="sticky top-0 z-10 flex items-center gap-3 bg-primary px-4 py-3 text-white sm:px-5"
-    >
-      <UButton
-        color="neutral"
-        variant="ghost"
-        icon="i-lucide-arrow-left"
-        class="-ml-2 text-white hover:bg-white/10"
-        aria-label="Back to rooms"
-        @click="goBack"
-      />
-      <span class="text-lg font-extrabold">
-        {{ room ? `Room ${room.code}` : "Room" }}
-      </span>
-    </header>
+  <div>
+    <main class="mx-auto max-w-7xl space-y-4 p-4 sm:p-5">
+      <div class="flex items-center gap-2">
+        <UButton
+          color="neutral"
+          variant="ghost"
+          icon="i-lucide-arrow-left"
+          class="-ml-2"
+          aria-label="Back to rooms"
+          @click="goBack"
+        />
+        <h2 class="text-xl font-extrabold tracking-wider">
+          {{ room ? `Room ${room.code}` : "Room" }}
+        </h2>
+        <StatusBadge v-if="room" :room="room" />
+      </div>
 
-    <main class="mx-auto max-w-6xl p-4 sm:p-5">
       <div v-if="loading" class="text-muted">Loading…</div>
       <div v-else-if="!room" class="space-y-3">
         <p class="text-muted">Room not found.</p>
@@ -230,8 +387,6 @@ const info = computed(() => {
           <div class="space-y-5">
             <UCard>
               <div class="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-2 text-sm sm:gap-x-5">
-                <div class="text-muted">Status</div>
-                <div><StatusBadge :room="room" /></div>
                 <template v-for="item in info" :key="item.k">
                   <div class="text-muted">{{ item.k }}</div>
                   <div :class="item.mono ? 'font-mono text-xs break-all' : 'break-words'">
@@ -241,6 +396,23 @@ const info = computed(() => {
                 <div class="text-muted">Settings</div>
                 <div><SettingsBadges :room="room" /></div>
               </div>
+            </UCard>
+
+            <UCard>
+              <h3 class="mb-3 text-xs uppercase tracking-wide text-primary-400">Timeline</h3>
+              <ol class="space-y-2 text-sm">
+                <li v-for="(item, i) in timeline" :key="i" class="flex items-start gap-2.5">
+                  <UIcon
+                    :name="item.icon"
+                    class="mt-0.5 size-4 shrink-0"
+                    :class="item.muted ? 'text-dimmed' : 'text-primary-400'"
+                  />
+                  <div class="min-w-0">
+                    <div :class="item.muted ? 'text-muted' : ''">{{ item.text }}</div>
+                    <div class="text-xs text-muted tabular-nums">{{ fmt(item.at) }}</div>
+                  </div>
+                </li>
+              </ol>
             </UCard>
 
             <UCard>
@@ -297,15 +469,45 @@ const info = computed(() => {
 
           <div class="space-y-5">
             <UCard>
+              <h3 class="mb-3 text-xs uppercase tracking-wide text-primary-400">What happened</h3>
+              <div v-if="!summary" class="text-sm text-muted">Loading activity summary…</div>
+              <div v-else class="space-y-4">
+                <div class="grid grid-cols-2 gap-3 md:grid-cols-4">
+                  <StatTile v-for="tile in summaryTiles" :key="tile.label" v-bind="tile" />
+                </div>
+                <BarChart
+                  v-if="chart"
+                  title="Activity over time"
+                  :description="`Frames per ${chart.bucket}`"
+                  :labels="chart.labels"
+                  :axis-labels="chart.axisLabels"
+                  :series="chart.series"
+                  :height="150"
+                />
+                <p v-else class="text-sm text-muted">
+                  No activity recorded{{
+                    Date.now() - room.createdAt > 30 * 86_400_000
+                      ? " (message history is kept for 30 days)"
+                      : ""
+                  }}.
+                </p>
+                <p v-if="isLive(room)" class="text-xs text-dimmed">
+                  Counts come from the flushed log, so the last few frames of a live room may not be
+                  counted yet.
+                </p>
+              </div>
+            </UCard>
+
+            <UCard>
               <h3 class="mb-3 text-xs uppercase tracking-wide text-primary-400">
-                Members ({{ room.members?.length || 0 }})
+                Players ({{ players.length }})
               </h3>
               <div class="max-h-96 overflow-auto">
                 <UTable
                   v-model:sorting="sorting"
-                  :data="room.members ?? []"
+                  :data="players"
                   :columns="memberColumns"
-                  :empty="'No members yet.'"
+                  :empty="'No players joined.'"
                 >
                   <template #online-cell="{ row }">
                     <UBadge
@@ -321,6 +523,26 @@ const info = computed(() => {
                     {{ row.original.userName || "—" }}
                   </template>
 
+                  <template #joinedAt-cell="{ row }">
+                    <span class="text-muted tabular-nums">{{ fmt(row.original.joinedAt) }}</span>
+                  </template>
+
+                  <template #msgs-cell="{ row }">
+                    <span class="tabular-nums" :class="row.original.msgs ? '' : 'text-dimmed'">
+                      {{ fmtNumber(row.original.msgs) }}
+                    </span>
+                  </template>
+
+                  <template #screens-cell="{ row }">
+                    <span class="tabular-nums text-muted">{{
+                      fmtNumber(row.original.screens)
+                    }}</span>
+                  </template>
+
+                  <template #lastActiveAt-cell="{ row }">
+                    <span class="text-muted">{{ fmtAgo(row.original.lastActiveAt) }}</span>
+                  </template>
+
                   <template #twitch-cell="{ row }">
                     {{ row.original.twitch || "—" }}
                   </template>
@@ -328,18 +550,61 @@ const info = computed(() => {
                   <template #userId-cell="{ row }">
                     <span class="font-mono text-xs text-muted">{{ row.original.userId }}</span>
                   </template>
+
+                  <template #actions-cell="{ row }">
+                    <UButton
+                      size="xs"
+                      color="neutral"
+                      variant="ghost"
+                      icon="i-lucide-list-filter"
+                      aria-label="Show this player's activity"
+                      @click="showInLog({ user: row.original.userId })"
+                    />
+                  </template>
                 </UTable>
               </div>
             </UCard>
 
-            <UCard>
-              <RoomMonitor
-                :room-id="room.id"
-                :live="isLive(room)"
-                :active="true"
-                :members="room.members"
-              />
+            <UCard v-if="summary?.events.length">
+              <h3 class="mb-3 text-xs uppercase tracking-wide text-primary-400">Events</h3>
+              <div class="max-h-64 overflow-auto">
+                <table class="w-full text-sm">
+                  <thead class="text-xs text-muted">
+                    <tr>
+                      <th class="py-1 text-left font-medium">Event</th>
+                      <th class="py-1 text-left font-medium">Type</th>
+                      <th class="py-1 text-right font-medium">Count</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr
+                      v-for="e in summary.events"
+                      :key="`${e.event}-${e.type}`"
+                      class="cursor-pointer border-t border-default hover:bg-elevated/50"
+                      @click="showInLog({ event: e.event, types: [e.type as 'msg' | 'change'] })"
+                    >
+                      <td class="py-1.5 font-mono text-xs text-primary-300">{{ e.event }}</td>
+                      <td class="py-1.5 text-muted">{{ e.type }}</td>
+                      <td class="py-1.5 text-right tabular-nums">{{ fmtNumber(e.count) }}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <p class="mt-2 text-xs text-muted">Click an event to filter the log to it.</p>
             </UCard>
+
+            <div ref="monitorEl" class="scroll-mt-16">
+              <UCard>
+                <RoomMonitor
+                  v-model:filter="logFilter"
+                  :room-id="room.id"
+                  :live="isLive(room)"
+                  :active="true"
+                  :members="room.members"
+                  :events="eventNames"
+                />
+              </UCard>
+            </div>
           </div>
         </div>
       </template>
