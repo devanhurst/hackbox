@@ -1,7 +1,7 @@
 import type { D1Database } from "@cloudflare/workers-types";
 
 // Aggregate stats over the permanent history in D1: rooms + members forever,
-// messages for the relay's 30-day retention window (relay/src/index.ts).
+// messages for the relay's 90-day retention window (relay/src/index.ts).
 //
 // Time buckets are computed in SQL as `CAST((ts - offset) / size AS INTEGER)`,
 // where `offset` shifts UTC onto the viewer's local midnight (from the
@@ -10,7 +10,7 @@ import type { D1Database } from "@cloudflare/workers-types";
 
 export const HOUR = 60 * 60 * 1000;
 export const DAY = 24 * HOUR;
-export const MESSAGE_RETENTION_MS = 30 * DAY;
+export const MESSAGE_RETENTION_MS = 90 * DAY;
 
 export const RANGES = {
   "24h": DAY,

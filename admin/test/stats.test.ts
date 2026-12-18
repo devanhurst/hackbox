@@ -168,8 +168,8 @@ describe("summarizeStats", () => {
   });
 
   it("reports where message history starts", () => {
-    expect(stats.messagesSince).toBe(w.start); // 7d is inside the 30-day retention
-    const long = resolveWindow("90d", "day", 0, NOW);
+    expect(stats.messagesSince).toBe(w.start); // 7d is inside the 90-day retention
+    const long = resolveWindow("365d", "day", 0, NOW);
     const s = summarizeStats(long, NOW, {
       rooms: [],
       activity: [],
@@ -178,7 +178,7 @@ describe("summarizeStats", () => {
       joinTotals: { n: 0, d: 0 },
       openRooms: 0,
     });
-    expect(s.messagesSince).toBe(NOW - 30 * DAY);
+    expect(s.messagesSince).toBe(NOW - 90 * DAY);
     expect(s.totals.medianPlayersPerActiveRoom).toBeNull();
   });
 });

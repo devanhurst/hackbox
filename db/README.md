@@ -7,7 +7,7 @@ record of which rooms have existed and who joined them (the jparty split: live
 state in DOs, durable records in D1).
 
 - **Schema:** [`schema.sql`](./schema.sql) — `rooms`, `members`, and the
-  relay's batched `messages` log (purged after 30 days by the relay's daily cron).
+  relay's batched `messages` log (purged after 90 days by the relay's daily cron).
 - **Bindings (`DB`):** the **relay** Worker writes it (a `rooms` row per room on
   creation + `ended_at` on expiry; a `members` row on each user's first join),
   the **admin** Worker reads it (the room listing, activity log and overview

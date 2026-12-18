@@ -193,7 +193,7 @@ players, events, activity log). Charts are a dependency-free SVG
 Data sources: **D1** (`DB` binding) for the durable listing and all history
 stats, the **relay** (`RELAY` service binding) for live presence and the live
 tail of the activity log (`/admin/room/<code>`). Message-based numbers only
-cover the relay's 30-day message retention; rooms and members are kept
+cover the relay's 90-day message retention; rooms and members are kept
 forever. Shared helpers in `admin/server/utils/`. `nitro-cloudflare-dev` wires
 the `DB` and `RELAY` bindings into `nuxt dev`.
 

@@ -486,8 +486,8 @@ const info = computed(() => {
                 />
                 <p v-else class="text-sm text-muted">
                   No activity recorded{{
-                    Date.now() - room.createdAt > 30 * 86_400_000
-                      ? " (message history is kept for 30 days)"
+                    Date.now() - room.createdAt > 90 * 86_400_000
+                      ? " (message history is kept for 90 days)"
                       : ""
                   }}.
                 </p>

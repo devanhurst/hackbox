@@ -10,7 +10,7 @@ interface Env {
   ADMIN_SECRET?: string; // required for /admin/* in Previews
 }
 
-const MESSAGE_RETENTION_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
+const MESSAGE_RETENTION_MS = 90 * 24 * 60 * 60 * 1000; // 90 days (also stated in the client's Terms)
 
 // Chunked because D1 has no DELETE ... LIMIT.
 async function purgeOldMessages(db: D1Database): Promise<void> {

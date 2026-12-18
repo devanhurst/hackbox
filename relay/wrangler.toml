@@ -50,7 +50,7 @@ database_name = "hackbox"
 database_id = "a49f51a3-4b43-4f2c-8dc5-2220d9f58df9"
 
 # Daily retention sweep for the `messages` log — the `scheduled` handler in
-# src/index.ts deletes rows past the 30-day window so D1 stays under its size
+# src/index.ts deletes rows past the 90-day window so D1 stays under its size
 # cap. 04:00 UTC, off-peak.
 [triggers]
 crons = ["0 4 * * *"]

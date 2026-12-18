@@ -143,7 +143,7 @@ function openBucket(i: number) {
 const retentionNote = computed(() => {
   const s = stats.value;
   if (!s || s.messagesSince <= s.window.start) return "";
-  return `Message history is kept for 30 days, so message-based numbers start ${fmt(s.messagesSince)}.`;
+  return `Message history is kept for 90 days, so message-based numbers start ${fmt(s.messagesSince)}.`;
 });
 </script>
 
