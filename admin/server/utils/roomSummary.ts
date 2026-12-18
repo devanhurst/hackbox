@@ -2,7 +2,7 @@ import type { D1Database } from "@cloudflare/workers-types";
 
 // "What happened in this room": aggregates over the room's flushed message log
 // in D1. A live room's last few frames (up to the relay's flush threshold) may
-// not be in D1 yet, and rooms older than the 90-day retention have no messages.
+// not be in D1 yet, and persistent rooms open past the 30-day retention have lost older messages.
 
 // Bucket widths for the activity chart, smallest first: the first that fits
 // the room's span into MAX_BUCKETS wins.

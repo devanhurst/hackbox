@@ -6,9 +6,10 @@
 //      live tail + in-room history, and lives and dies with the room.
 //   2. D1 `messages` — the same entries, *batched* so chatty change/state.member
 //      traffic doesn't amplify into per-message D1 writes. A daily relay cron
-//      purges rows past the retention window (see index.ts); each flush also
-//      adds to the room's rollup columns (player_inputs, message_count,
-//      first/last_activity_at), which are kept forever.
+//      purges rows past the retention window (see retention.ts); each flush also
+//      adds to the room's rollup columns (player_inputs, first/last_activity_at),
+//      which stay with the room's row (deleted 30 days after the room ends;
+//      see retention.ts).
 //
 // `seq` is a per-room-instance monotonic counter and the stable paging cursor
 // (timestamps collide under load), assigned synchronously in append() so
@@ -63,10 +64,7 @@ export function clampPayload(payload: unknown): unknown {
 }
 
 // Per-flush contribution to the room's rollup columns (db/schema.sql): player
-// inputs are the frames players sent; activity spans every logged frame. The
-// flush adds every entry to message_count, without COALESCE: a room whose total
-// is unknown (NULL, from before migrations/0002) stays unknown rather than
-// showing a partial count.
+// inputs are the frames players sent; activity spans every logged frame.
 export function rollupOf(entries: Pick<LoggedMessage, "direction" | "timestamp">[]): {
   playerInputs: number;
   firstAt: number;
@@ -199,14 +197,12 @@ export class MessageLog {
           .prepare(
             `UPDATE rooms SET
                player_inputs = COALESCE(player_inputs, 0) + ?,
-               message_count = message_count + ?,
                first_activity_at = MIN(COALESCE(first_activity_at, ?), ?),
                last_activity_at = MAX(COALESCE(last_activity_at, ?), ?)
              WHERE id = ?`,
           )
           .bind(
             rollup.playerInputs,
-            entries.length,
             rollup.firstAt,
             rollup.firstAt,
             rollup.lastAt,

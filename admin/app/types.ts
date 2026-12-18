@@ -29,9 +29,6 @@ export interface AdminRoom {
   firstActivityAt: number | null;
   lastActivityAt: number | null;
   peakOnline: number | null;
-  // Durable counts on the room row; null = unknown (older rooms).
-  playerCount: number | null;
-  messageCount: number | null;
   live: boolean;
   hasHost: boolean;
   expiresAt: number | null;
@@ -101,7 +98,7 @@ export interface RoomSummary {
   error?: string;
 }
 
-export type RangeKey = "24h" | "7d" | "30d" | "90d" | "365d" | "all";
+export type RangeKey = "24h" | "7d" | "30d" | "all";
 export type Granularity = "hour" | "day" | "week";
 
 export interface StatsResponse {

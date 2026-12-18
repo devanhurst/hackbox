@@ -1,10 +1,4 @@
-import {
-  type RoomRow,
-  fetchLivePresence,
-  fetchRoomCounts,
-  mapRow,
-  playerCountSql,
-} from "../utils/rooms";
+import { type RoomRow, fetchLivePresence, fetchRoomCounts, mapRow } from "../utils/rooms";
 
 const PAGE_SIZE = 50;
 
@@ -46,9 +40,11 @@ export default defineEventHandler(async (event) => {
     conditions.push("code LIKE ? ESCAPE '\\'");
     binds.push(`%${escaped}%`);
   }
-  const memberCount = playerCountSql("rooms");
-  if (players === "with") conditions.push(`${memberCount} >= 1`);
-  else if (players === "empty") conditions.push(`${memberCount} = 0`);
+  const memberCount = "(SELECT COUNT(*) FROM members m WHERE m.room_id = rooms.id)";
+  if (players === "with")
+    conditions.push(`EXISTS (SELECT 1 FROM members m WHERE m.room_id = rooms.id)`);
+  else if (players === "empty")
+    conditions.push(`NOT EXISTS (SELECT 1 FROM members m WHERE m.room_id = rooms.id)`);
   else if (players === "multi") conditions.push(`${memberCount} >= 2`);
   if (from != null) {
     conditions.push("created_at >= ?");
@@ -98,12 +94,11 @@ export default defineEventHandler(async (event) => {
         live: presence.live,
         hasHost: presence.hasHost,
         expiresAt: presence.expiresAt,
-        // Join rows are purged after 90 days (the room's player_count is kept),
-        // and the DO can know a member whose join row hasn't landed yet.
-        memberCount: Math.max(c.members, room.playerCount ?? 0, presence.members.length),
+        // The DO can know a member whose D1 join row hasn't landed (best-effort write).
+        memberCount: Math.max(c.members, presence.members.length),
         onlineCount: presence.onlineCount,
-        // The message log is purged after 90 days; the room's own rollup is
-        // kept forever, but trails a live room by up to one flush. Take whichever
+        // A persistent room's log is purged after 30 days while its rollup
+        // stays; the rollup trails a live room by up to one flush. Take whichever
         // knows more.
         playerMessages: Math.max(c.playerMessages, room.playerInputs ?? 0),
         lastActivityAt: Math.max(c.lastActivityAt ?? 0, room.lastActivityAt ?? 0) || null,

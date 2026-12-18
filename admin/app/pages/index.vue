@@ -19,8 +19,6 @@ const rangeItems = [
   { label: "Last 24 hours", value: "24h" },
   { label: "Last 7 days", value: "7d" },
   { label: "Last 30 days", value: "30d" },
-  { label: "Last 90 days", value: "90d" },
-  { label: "Last 365 days", value: "365d" },
   { label: "All time", value: "all" },
 ];
 const RANGE_KEYS = rangeItems.map((r) => r.value);
@@ -36,16 +34,12 @@ const ALLOWED: Record<RangeKey, Granularity[]> = {
   "24h": ["hour", "day"],
   "7d": ["hour", "day"],
   "30d": ["day", "week"],
-  "90d": ["day", "week"],
-  "365d": ["day", "week"],
   all: ["day", "week"],
 };
 const DEFAULT_BY: Record<RangeKey, Granularity> = {
   "24h": "hour",
   "7d": "day",
   "30d": "day",
-  "90d": "day",
-  "365d": "week",
   all: "week",
 };
 const granularity = ref<Granularity>(
@@ -137,9 +131,7 @@ const tiles = computed(() => {
     {
       label: "Unique players",
       value: fmtNumber(x.uniquePlayers),
-      hint: missingMessagesBefore.value
-        ? `${fmtNumber(x.playerJoins)} room joins · last 90 days only`
-        : `${fmtNumber(x.playerJoins)} room joins`,
+      hint: `${fmtNumber(x.playerJoins)} room joins`,
     },
     {
       label: "Player inputs",
@@ -182,7 +174,7 @@ function openBucket(i: number) {
 const retentionNote = computed(() => {
   const s = stats.value;
   if (!s || s.messagesSince <= s.window.start) return "";
-  return `Message and join history is kept for 90 days, so numbers based on them start ${fmt(s.messagesSince)}.`;
+  return `History is kept for 30 days, so message-based numbers start ${fmt(s.messagesSince)}.`;
 });
 </script>
 
@@ -285,8 +277,6 @@ const retentionNote = computed(() => {
                 values: stats.series.uniquePlayers,
               },
             ]"
-            :missing-before="missingMessagesBefore"
-            missing-label="Before join retention"
           />
         </UCard>
         <UCard>

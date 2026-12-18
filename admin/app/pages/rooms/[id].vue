@@ -111,12 +111,6 @@ const players = computed<PlayerRow[]>(() => {
   });
 });
 
-// Host → player frames from the room's durable totals, once the log is gone.
-function screensFromTotals(r: AdminRoom): number | null {
-  if (r.messageCount == null || r.playerInputs == null) return null;
-  return Math.max(0, r.messageCount - r.playerInputs);
-}
-
 const summaryTiles = computed(() => {
   const r = room.value;
   const t = summary.value?.totals;
@@ -150,12 +144,8 @@ const summaryTiles = computed(() => {
     },
     {
       label: "Screens sent",
-      value: fromLog ? fmtNumber(t.screens) : fmtNumber(screensFromTotals(r)),
-      hint: fromLog
-        ? "host → player updates"
-        : screensFromTotals(r) == null
-          ? "message log expired"
-          : "from the room's totals",
+      value: fromLog ? fmtNumber(t.screens) : "—",
+      hint: fromLog ? "host → player updates" : "message log expired",
     },
     {
       label: "Session",
@@ -517,7 +507,7 @@ const info = computed(() => {
                 <p v-else class="text-sm text-muted">
                   No activity log{{
                     Date.now() - room.createdAt > 90 * 86_400_000
-                      ? " (message history is kept for 90 days; the totals above are kept forever)"
+                      ? " (message history is kept for 30 days)"
                       : ""
                   }}.
                 </p>
@@ -537,11 +527,7 @@ const info = computed(() => {
                   v-model:sorting="sorting"
                   :data="players"
                   :columns="memberColumns"
-                  :empty="
-                    room.memberCount > 0
-                      ? `${room.memberCount} joined. Who joined is kept for 90 days, so this roster has expired.`
-                      : 'No players joined.'
-                  "
+                  :empty="'No players joined.'"
                 >
                   <template #online-cell="{ row }">
                     <UBadge

@@ -16,17 +16,6 @@ export interface RoomRow {
   first_activity_at?: number | null;
   last_activity_at?: number | null;
   peak_online?: number | null;
-  // Durable counts (db/migrations/0002); null = unknown.
-  player_count?: number | null;
-  message_count?: number | null;
-}
-
-// A room's all-time player count in SQL, for `alias` (a rooms row). The
-// members rows behind it are purged after 90 days, so it takes the durable
-// player_count; the members count covers rooms whose counter missed joins (a
-// room created before the relay wrote it, or a best-effort write that failed).
-export function playerCountSql(alias: string): string {
-  return `MAX(COALESCE(${alias}.player_count, 0), (SELECT COUNT(*) FROM members m WHERE m.room_id = ${alias}.id))`;
 }
 
 export interface MemberRow {
@@ -80,8 +69,6 @@ export function mapRow(r: RoomRow) {
     firstActivityAt: r.first_activity_at ?? null,
     lastActivityAt: r.last_activity_at ?? null,
     peakOnline: r.peak_online ?? null,
-    playerCount: r.player_count ?? null,
-    messageCount: r.message_count ?? null,
   };
 }
 

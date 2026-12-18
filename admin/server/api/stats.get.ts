@@ -1,7 +1,7 @@
 import { fetchStats, resolveWindow } from "../utils/stats";
 
 // Aggregate history for the overview page.
-//   range       — 24h | 7d (default) | 30d | 90d | 365d | all (since the first room)
+//   range       — 24h | 7d (default) | 30d | all (since the oldest room still kept)
 //   granularity — hour | day | week (hour up to a week, day up to ~13 months)
 //   tz          — the viewer's Date#getTimezoneOffset(), so buckets fall on local
 //                 hour/day/week boundaries
