@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { reactive, computed, onMounted, ref } from "vue";
-import { useRoute, useRouter } from "vue-router";
+import { RouterLink, useRoute, useRouter } from "vue-router";
 
 import {
   getUserId,
@@ -189,6 +189,10 @@ const state = reactive({
         </div>
 
         <button @click="joinGame" :disabled="!canJoin">PLAY</button>
+        <p class="terms-disclaimer">
+          By clicking Play, you agree to our
+          <RouterLink to="/terms">Terms of Service</RouterLink>
+        </p>
 
         <LobbyPromos />
         <LobbyFooter />
@@ -354,5 +358,16 @@ button:hover {
 
 button:hover:not(:disabled) {
   opacity: 1;
+}
+
+.terms-disclaimer {
+  margin: 14px 20px 0;
+  text-align: center;
+  font-size: 13px;
+  color: #a99cc4;
+}
+
+.terms-disclaimer a {
+  color: #f3eaff;
 }
 </style>
