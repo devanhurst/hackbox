@@ -29,6 +29,9 @@ export interface AdminRoom {
   firstActivityAt: number | null;
   lastActivityAt: number | null;
   peakOnline: number | null;
+  // Durable counts on the room row; null = unknown (older rooms).
+  playerCount: number | null;
+  messageCount: number | null;
   live: boolean;
   hasHost: boolean;
   expiresAt: number | null;

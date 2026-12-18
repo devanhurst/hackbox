@@ -20,14 +20,20 @@ CREATE TABLE IF NOT EXISTS rooms (
   player_inputs     INTEGER,          -- msg + change frames sent by players
   first_activity_at INTEGER,          -- first logged frame, unix ms
   last_activity_at  INTEGER,          -- last logged frame, unix ms
-  peak_online       INTEGER           -- most players connected at once
+  peak_online       INTEGER,          -- most players connected at once
+  -- Added by migrations/0002, kept forever like the rest of the rollup (the
+  -- members rows behind player_count are purged after 90 days too).
+  player_count      INTEGER,          -- distinct players who ever joined
+  message_count     INTEGER           -- every logged frame, both directions
 );
 
 CREATE INDEX IF NOT EXISTS idx_rooms_created_at ON rooms (created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_rooms_code ON rooms (code);
 
--- Permanent member history. One row per (room instance, user) the first time a
--- user joins a room — reconnects don't add rows. `room_id` references the
+-- Member history, kept for 90 days: the relay's daily cron purges rows past
+-- the retention window, the same as `messages`; the room's `player_count`
+-- keeps the headcount after that. One row per (room instance, user) the first
+-- time a user joins a room — reconnects don't add rows. `room_id` references the
 -- specific `rooms.id` instance (not the recyclable code). The transient bits the
 -- legacy `members` table also held (live UI `state`, `online`) are NOT recorded
 -- here — those live in the Room DO; this is the durable record of who joined
@@ -44,6 +50,8 @@ CREATE TABLE IF NOT EXISTS members (
 
 CREATE INDEX IF NOT EXISTS idx_members_room_id ON members (room_id);
 CREATE INDEX IF NOT EXISTS idx_members_user_id ON members (user_id);
+-- The retention purge and the overview's join stats scan by time.
+CREATE INDEX IF NOT EXISTS idx_members_created_at ON members (created_at);
 -- Join counts over time (the admin overview).
 CREATE INDEX IF NOT EXISTS idx_members_created_at ON members (created_at);
 

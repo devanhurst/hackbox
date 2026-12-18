@@ -14,6 +14,7 @@ import {
   parseMessageFilter,
   mapRow,
   overlayPresence,
+  playerCountSql,
   parseMetadata,
   twitchName,
   type RoomRow,
@@ -98,6 +99,8 @@ describe("mapRow", () => {
       firstActivityAt: null,
       lastActivityAt: null,
       peakOnline: null,
+      playerCount: null,
+      messageCount: null,
     });
   });
 
@@ -116,13 +119,25 @@ describe("mapRow", () => {
       first_activity_at: 2,
       last_activity_at: 8,
       peak_online: 4,
+      player_count: 5,
+      message_count: 40,
     };
     expect(mapRow(row)).toMatchObject({
       playerInputs: 12,
       firstActivityAt: 2,
       lastActivityAt: 8,
       peakOnline: 4,
+      playerCount: 5,
+      messageCount: 40,
     });
+  });
+});
+
+describe("playerCountSql", () => {
+  it("takes the larger of the durable count and the surviving join rows", () => {
+    expect(playerCountSql("r")).toBe(
+      "MAX(COALESCE(r.player_count, 0), (SELECT COUNT(*) FROM members m WHERE m.room_id = r.id))",
+    );
   });
 });
 

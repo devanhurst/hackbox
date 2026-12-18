@@ -1,5 +1,6 @@
 import { env, SELF } from "cloudflare:test";
 import { beforeEach, describe, expect, it } from "vitest";
+import { HISTORY_RETENTION_MS, purgeExpiredHistory } from "../src/index";
 
 // The wire protocol is Hackbox's public contract with third-party (Unity) hosts
 // that can't be redeployed, so these drive a real WebSocket against the real
@@ -23,7 +24,8 @@ const SCHEMA = [
      twitch_required INTEGER NOT NULL DEFAULT 0, persistent INTEGER NOT NULL DEFAULT 0,
      closed INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL,
      ended_at INTEGER, end_reason TEXT, player_inputs INTEGER,
-     first_activity_at INTEGER, last_activity_at INTEGER, peak_online INTEGER)`,
+     first_activity_at INTEGER, last_activity_at INTEGER, peak_online INTEGER,
+     player_count INTEGER, message_count INTEGER)`,
   `CREATE TABLE IF NOT EXISTS members (
      id TEXT PRIMARY KEY, room_id TEXT NOT NULL, room_code TEXT NOT NULL,
      user_id TEXT NOT NULL, user_name TEXT NOT NULL, created_at INTEGER NOT NULL,
@@ -258,7 +260,8 @@ describe("one connection per user", () => {
 describe("room rollup", () => {
   async function roomRow(): Promise<Record<string, number | null>> {
     const row = await env.DB.prepare(
-      `SELECT player_inputs, first_activity_at, last_activity_at, peak_online
+      `SELECT player_inputs, first_activity_at, last_activity_at, peak_online,
+              player_count, message_count
          FROM rooms WHERE code = ?`,
     )
       .bind(CODE)
@@ -279,7 +282,12 @@ describe("room rollup", () => {
   it("records the most players online at once, ignoring a reconnect of the same user", async () => {
     await initRoom();
     // A new room's rollup starts at zero (NULL is kept for older rooms).
-    expect(await roomRow()).toMatchObject({ peak_online: 0, player_inputs: 0 });
+    expect(await roomRow()).toMatchObject({
+      peak_online: 0,
+      player_inputs: 0,
+      player_count: 0,
+      message_count: 0,
+    });
 
     const p1 = await connect("?userId=p1&userName=Alice");
     await p1.next("state.member");
@@ -292,6 +300,19 @@ describe("room rollup", () => {
     expect((await roomRow()).peak_online).toBe(2);
   });
 
+  it("counts each player who joins once, however often they reconnect", async () => {
+    await initRoom();
+    const p1 = await connect("?userId=p1&userName=Alice");
+    await p1.next("state.member");
+    p1.send({ type: "msg", payload: { event: "tap", value: 1 } });
+    const p1again = await connect("?userId=p1&userName=Alice");
+    await p1again.next("state.member");
+    const p2 = await connect("?userId=p2&userName=Bob");
+    await p2.next("state.member");
+
+    expect((await roomRow()).player_count).toBe(2);
+  });
+
   it("adds each message flush's player inputs and activity span to the room", async () => {
     await initRoom();
     const p1 = await connect("?userId=p1&userName=Alice");
@@ -302,7 +323,47 @@ describe("room rollup", () => {
 
     const row = await until(roomRow, (r) => r.player_inputs === 100);
     expect(row.player_inputs).toBe(100);
+    // Every logged frame, both directions; here they're all the player's.
+    expect(row.message_count).toBe(100);
     expect(row.first_activity_at).toBeTypeOf("number");
     expect(row.last_activity_at!).toBeGreaterThanOrEqual(row.first_activity_at!);
+  });
+});
+
+// The daily cron's retention: per-player join rows and per-frame messages go
+// after 90 days; the room row (with its counts) is kept forever.
+describe("history retention", () => {
+  it("purges members and messages past the window and keeps the room summary", async () => {
+    const now = Date.now();
+    const old = now - HISTORY_RETENTION_MS - 1000;
+    const recent = now - 1000;
+    await env.DB.batch([
+      env.DB.prepare(
+        `INSERT INTO rooms (id, code, host_id, created_at, player_count, message_count)
+         VALUES ('r1', 'OLDR', 'h', ?, 2, 2)`,
+      ).bind(old),
+      env.DB.prepare(
+        `INSERT INTO members (id, room_id, room_code, user_id, user_name, created_at)
+         VALUES ('m-old', 'r1', 'OLDR', 'u1', 'ALICE', ?), ('m-new', 'r1', 'OLDR', 'u2', 'BOB', ?)`,
+      ).bind(old, recent),
+      env.DB.prepare(
+        `INSERT INTO messages (id, room_id, room_code, seq, direction, type, timestamp)
+         VALUES ('g-old', 'r1', 'OLDR', 0, 'member_to_host', 'msg', ?),
+                ('g-new', 'r1', 'OLDR', 1, 'member_to_host', 'msg', ?)`,
+      ).bind(old, recent),
+    ]);
+
+    await purgeExpiredHistory(env.DB, now);
+
+    const ids = async (table: string) =>
+      (
+        await env.DB.prepare(`SELECT id FROM ${table} WHERE room_id = 'r1'`).all<{ id: string }>()
+      ).results.map((r) => r.id);
+    expect(await ids("members")).toEqual(["m-new"]);
+    expect(await ids("messages")).toEqual(["g-new"]);
+    const room = await env.DB.prepare(
+      `SELECT player_count, message_count FROM rooms WHERE id = 'r1'`,
+    ).first();
+    expect(room).toEqual({ player_count: 2, message_count: 2 });
   });
 });

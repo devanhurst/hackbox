@@ -1,9 +1,10 @@
 import type { D1Database } from "@cloudflare/workers-types";
+import { playerCountSql } from "./rooms";
 
-// Aggregate stats over the permanent history in D1. Rooms (with their activity
-// rollup columns) and members are kept forever; the per-frame messages log only
-// for the relay's 90-day retention window (relay/src/index.ts), so only the
-// per-period activity charts depend on it.
+// Aggregate stats over the history in D1. Rooms (with their activity rollup
+// columns, player_count among them) are kept forever; the members (join) rows
+// and per-frame messages log only for the relay's 90-day retention window
+// (relay/src/index.ts), so the per-period join and activity numbers depend on it.
 //
 // Time buckets are computed in SQL as `CAST((ts - offset) / size AS INTEGER)`,
 // where `offset` shifts UTC onto the viewer's local midnight (from the
@@ -12,6 +13,7 @@ import type { D1Database } from "@cloudflare/workers-types";
 
 export const HOUR = 60 * 60 * 1000;
 export const DAY = 24 * HOUR;
+// Messages and member join rows alike (relay/src/index.ts).
 export const MESSAGE_RETENTION_MS = 90 * DAY;
 
 export const WEEK = 7 * DAY;
@@ -159,8 +161,8 @@ interface BucketCountRow {
 export interface StatsResponse {
   window: StatsWindow;
   now: number;
-  // Messages older than this have been purged by the relay; message-derived
-  // numbers for earlier buckets are missing, not zero.
+  // Messages and join rows older than this have been purged by the relay;
+  // numbers derived from them for earlier buckets are missing, not zero.
   messagesSince: number;
   totals: {
     roomsCreated: number;
@@ -219,7 +221,7 @@ export async function fetchStats(
         `SELECT r.id, r.code, r.created_at, r.ended_at, r.end_reason, r.twitch_required,
                 r.player_inputs, r.first_activity_at, r.last_activity_at, r.peak_online,
                 ${bucket("r.created_at")} AS b,
-                (SELECT COUNT(*) FROM members m WHERE m.room_id = r.id) AS players
+                ${playerCountSql("r")} AS players
            FROM rooms r WHERE r.created_at >= ? AND r.created_at < ?`,
       )
       .bind(w.offset, w.size, w.start, w.end)

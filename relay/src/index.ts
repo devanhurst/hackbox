@@ -10,20 +10,34 @@ interface Env {
   ADMIN_SECRET?: string; // required for /admin/* in Previews
 }
 
-const MESSAGE_RETENTION_MS = 90 * 24 * 60 * 60 * 1000; // 90 days (also stated in the client's Terms)
+// How long per-frame messages and per-player join rows are kept (also stated
+// in the client's Terms). Each room's summary row is kept forever.
+export const HISTORY_RETENTION_MS = 90 * 24 * 60 * 60 * 1000; // 90 days
 
 // Chunked because D1 has no DELETE ... LIMIT.
-async function purgeOldMessages(db: D1Database): Promise<void> {
-  const cutoff = Date.now() - MESSAGE_RETENTION_MS;
+async function purgeTable(
+  db: D1Database,
+  table: "messages" | "members",
+  column: "timestamp" | "created_at",
+  cutoff: number,
+): Promise<void> {
   for (let i = 0; i < 1000; i++) {
     const res = await db
       .prepare(
-        `DELETE FROM messages WHERE id IN (SELECT id FROM messages WHERE timestamp < ? LIMIT 500)`,
+        `DELETE FROM ${table} WHERE id IN (SELECT id FROM ${table} WHERE ${column} < ? LIMIT 500)`,
       )
       .bind(cutoff)
       .run();
     if ((res.meta?.changes ?? 0) < 500) break;
   }
+}
+
+// The daily cron: drops message and join rows past the retention window. The
+// rooms table's rollup (player_count, message_count, ...) keeps the totals.
+export async function purgeExpiredHistory(db: D1Database, now = Date.now()): Promise<void> {
+  const cutoff = now - HISTORY_RETENTION_MS;
+  await purgeTable(db, "messages", "timestamp", cutoff);
+  await purgeTable(db, "members", "created_at", cutoff);
 }
 
 // Route `/r/<code>` by hand rather than partyserver's routePartykitRequest,
@@ -63,6 +77,6 @@ export default {
   },
 
   async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
-    ctx.waitUntil(purgeOldMessages(env.DB));
+    ctx.waitUntil(purgeExpiredHistory(env.DB));
   },
 } satisfies ExportedHandler<Env>;

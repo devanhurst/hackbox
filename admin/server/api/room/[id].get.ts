@@ -26,7 +26,9 @@ export default defineEventHandler(async (event) => {
       hasHost,
       expiresAt,
       members,
-      memberCount: members.length,
+      // The roster is empty once its join rows pass the 90-day retention; the
+      // room's own count is kept.
+      memberCount: Math.max(members.length, room.playerCount ?? 0),
       onlineCount: members.filter((m) => m.online).length,
     },
   };

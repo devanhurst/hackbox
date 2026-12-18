@@ -73,14 +73,19 @@ const ISSUES_URL = "https://github.com/devanhurst/hackbox/issues";
         <p>To run games and troubleshoot problems, we record:</p>
         <ul>
           <li>
-            <strong>Room and join records:</strong> the room code, when it was created and ended,
-            and, for each player who joined, their player identifier, display name, the time they
-            joined and, if they logged in with Twitch, their public Twitch profile information.
+            <strong>Room activity (kept for 90 days):</strong> for each player who joins a room,
+            their player identifier, display name, the time they joined and, if they logged in with
+            Twitch, their public Twitch profile information; and the gameplay messages in the room,
+            meaning the screens a Host sends to players and the inputs players send back (button
+            presses, text answers and the like). We keep these for up to 90 days to help us diagnose
+            bugs and abuse, then delete them automatically.
           </li>
           <li>
-            <strong>Gameplay messages:</strong> the screens a Host sends to players and the inputs
-            players send back (button presses, text answers and the like). These are kept for up to
-            90 days to help us diagnose bugs and abuse, then deleted automatically.
+            <strong>Room summaries (kept indefinitely):</strong> that a room existed, its room code,
+            when it was created and ended, an identifier for the game that hosted it, and totals
+            such as how many players joined, how many were online at once and how many messages were
+            sent. Summaries don't include player names, player identifiers, Twitch information or
+            what anyone sent.
           </li>
           <li>
             <strong>Technical data:</strong> our hosting provider, Cloudflare, processes standard

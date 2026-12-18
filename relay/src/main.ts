@@ -530,7 +530,9 @@ export class Room extends Server<Env> {
     try {
       await this.env.DB.prepare(
         `UPDATE rooms SET player_inputs = COALESCE(player_inputs, 0),
-           peak_online = COALESCE(peak_online, 0) WHERE id = ?`,
+           peak_online = COALESCE(peak_online, 0),
+           player_count = COALESCE(player_count, 0),
+           message_count = COALESCE(message_count, 0) WHERE id = ?`,
       )
         .bind(s.id)
         .run();
@@ -611,6 +613,19 @@ export class Room extends Server<Env> {
         .run();
     } catch (e) {
       console.error(`[relay ${this.name}] D1 member insert failed`, e);
+      return;
+    }
+    // The room's permanent headcount: the members row above is purged after 90
+    // days, this isn't. A separate statement, so a database the
+    // 0002_room_counts migration hasn't reached still records the join.
+    try {
+      await this.env.DB.prepare(
+        `UPDATE rooms SET player_count = COALESCE(player_count, 0) + 1 WHERE id = ?`,
+      )
+        .bind(settings.id)
+        .run();
+    } catch (e) {
+      console.error(`[relay ${this.name}] D1 player count update failed`, e);
     }
   }
 

@@ -137,7 +137,9 @@ const tiles = computed(() => {
     {
       label: "Unique players",
       value: fmtNumber(x.uniquePlayers),
-      hint: `${fmtNumber(x.playerJoins)} room joins`,
+      hint: missingMessagesBefore.value
+        ? `${fmtNumber(x.playerJoins)} room joins · last 90 days only`
+        : `${fmtNumber(x.playerJoins)} room joins`,
     },
     {
       label: "Player inputs",
@@ -180,7 +182,7 @@ function openBucket(i: number) {
 const retentionNote = computed(() => {
   const s = stats.value;
   if (!s || s.messagesSince <= s.window.start) return "";
-  return `Message history is kept for 90 days, so message-based numbers start ${fmt(s.messagesSince)}.`;
+  return `Message and join history is kept for 90 days, so numbers based on them start ${fmt(s.messagesSince)}.`;
 });
 </script>
 
@@ -283,6 +285,8 @@ const retentionNote = computed(() => {
                 values: stats.series.uniquePlayers,
               },
             ]"
+            :missing-before="missingMessagesBefore"
+            missing-label="Before join retention"
           />
         </UCard>
         <UCard>

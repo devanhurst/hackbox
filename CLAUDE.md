@@ -103,9 +103,15 @@ storage). Responsibilities:
   offline.
 - **D1 history writes** (best-effort): a `rooms` row on creation, `ended_at` on
   expiry, a `members` row on each user's first join, and the room's durable
-  rollup (`player_inputs`, `first_/last_activity_at` on each message-log flush
-  in `relay/src/messageLog.ts`; `peak_online` on each new high of players
-  online at once, also kept in DO storage as `peak`).
+  rollup (`player_inputs`, `message_count`, `first_/last_activity_at` on each
+  message-log flush in `relay/src/messageLog.ts`; `player_count` on each first
+  join; `peak_online` on each new high of players online at once, also kept in
+  DO storage as `peak`).
+- **Retention:** a daily cron (`purgeExpiredHistory` in `relay/src/index.ts`)
+  deletes `messages` and `members` rows older than 90 days. That window is
+  stated in the client's Terms (`client/src/views/TermsView.vue`, section 5),
+  so change both together. The `rooms` row and its rollup are the permanent
+  summary and hold no player identities.
 
 Other files: `relay/src/index.ts` (Worker entry — routes `/r/<code>` and
 `/admin/room/<code>` by hand via `getServerByName`), `relay/src/roomState.ts`
@@ -200,8 +206,11 @@ Data sources: **D1** (`DB` binding) for the durable listing and all history
 stats, the **relay** (`RELAY` service binding) for live presence and the live
 tail of the activity log (`/admin/room/<code>`). Message-based numbers
 (per-bucket inputs, a room's activity log and summary) only cover the relay's
-90-day message retention; rooms, members and each room's rollup are kept
-forever (the room page falls back to the rollup once its log has expired). Shared helpers in `admin/server/utils/`. `nitro-cloudflare-dev` wires
+90-day retention, as do join-based ones (unique players, a room's roster):
+`members` rows are purged on the same schedule. Rooms and each room's rollup
+are kept forever, so player counts use `playerCountSql` (the durable
+`player_count`, or the surviving join rows if larger) and the room page falls
+back to the rollup once its log has expired. Shared helpers in `admin/server/utils/`. `nitro-cloudflare-dev` wires
 the `DB` and `RELAY` bindings into `nuxt dev`.
 
 ### SDK (`sdk/`) — the JavaScript host library
@@ -252,17 +261,19 @@ npm.
 
 ### Database (`db/`) — Cloudflare D1
 
-A single D1 database, `hackbox`, holding **permanent room + member history only**
+A single D1 database, `hackbox`, holding **room history only** (permanent room
+summaries, plus 90 days of members and messages)
 — live gameplay state stays in the relay's DOs. Schema in `db/schema.sql`:
 
 - `rooms` — one row per room **instance**. Codes are recycled, so `id` (a UUID)
   is the primary key, **not** `code`. Rows are never deleted; a room's end is
   recorded via `ended_at` + `end_reason` (`expired` | `closed` | `migrated`).
   Each row also carries a nullable activity rollup (`player_inputs`,
-  `first_activity_at`, `last_activity_at`, `peak_online`; NULL = unknown, for
-  rooms from before it existed) — the long-term "was it played" record.
+  `message_count`, `player_count`, `first_activity_at`, `last_activity_at`,
+  `peak_online`; NULL = unknown, for rooms from before it existed) — the
+  long-term summary of what happened in the room.
 - `members` — one row per (room instance, user) on first join (reconnects don't
-  add rows); references `rooms.id` via `room_id`.
+  add rows); references `rooms.id` via `room_id`. Purged after 90 days.
 - `messages` — the relay's batched activity log, purged after 90 days.
 
 Changes to existing tables go in `db/migrations/` (numbered, applied once by
