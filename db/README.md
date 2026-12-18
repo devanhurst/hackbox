@@ -8,6 +8,11 @@ state in DOs, durable records in D1).
 
 - **Schema:** [`schema.sql`](./schema.sql) — `rooms`, `members`, and the
   relay's batched `messages` log (purged after 90 days by the relay's daily cron).
+- **Long-term activity:** each `rooms` row carries a small rollup that outlives
+  the message log — `player_inputs`, `first_activity_at`, `last_activity_at`
+  (updated with each message flush) and `peak_online` (the most players online
+  at once). NULL means unknown: rooms from before the rollup existed, or (for
+  `peak_online`) before it was tracked.
 - **Bindings (`DB`):** the **relay** Worker writes it (a `rooms` row per room on
   creation + `ended_at` on expiry; a `members` row on each user's first join),
   the **admin** Worker reads it (the room listing, activity log and overview
@@ -27,7 +32,16 @@ npx wrangler d1 execute hackbox --remote --file=db/schema.sql
 ```
 
 Every statement is `IF NOT EXISTS`, so re-running it on a live database only
-adds what is missing (such as a new index).
+adds what is missing (such as a new index or table). It can't add a column to
+an existing table, so those changes are in [`migrations/`](./migrations), each
+applied once, in order:
+
+```bash
+npx wrangler d1 execute hackbox --remote --file=db/migrations/0001_room_rollups.sql
+```
+
+Apply a migration before deploying the relay that writes its columns (the
+writes are best-effort, so they'd just fail until then).
 
 The relay's history writes are best-effort, so the relay won't break if the
 schema isn't applied yet — rooms just won't be recorded until the table exists.

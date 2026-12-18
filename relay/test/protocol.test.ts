@@ -22,7 +22,8 @@ const SCHEMA = [
      id TEXT PRIMARY KEY, code TEXT NOT NULL, host_id TEXT NOT NULL,
      twitch_required INTEGER NOT NULL DEFAULT 0, persistent INTEGER NOT NULL DEFAULT 0,
      closed INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL,
-     ended_at INTEGER, end_reason TEXT)`,
+     ended_at INTEGER, end_reason TEXT, player_inputs INTEGER,
+     first_activity_at INTEGER, last_activity_at INTEGER, peak_online INTEGER)`,
   `CREATE TABLE IF NOT EXISTS members (
      id TEXT PRIMARY KEY, room_id TEXT NOT NULL, room_code TEXT NOT NULL,
      user_id TEXT NOT NULL, user_name TEXT NOT NULL, created_at INTEGER NOT NULL,
@@ -249,5 +250,59 @@ describe("one connection per user", () => {
     const err = await first.next("error");
     expect(err.payload.message).toBe("You have connected from another device.");
     expect((await first.closed).code).toBeGreaterThanOrEqual(4000);
+  });
+});
+
+// The durable per-room rollup on the D1 `rooms` row: it outlives the message
+// log, which the retention purge deletes.
+describe("room rollup", () => {
+  async function roomRow(): Promise<Record<string, number | null>> {
+    const row = await env.DB.prepare(
+      `SELECT player_inputs, first_activity_at, last_activity_at, peak_online
+         FROM rooms WHERE code = ?`,
+    )
+      .bind(CODE)
+      .first<Record<string, number | null>>();
+    if (!row) throw new Error("room row missing");
+    return row;
+  }
+
+  async function until<T>(read: () => Promise<T>, ok: (v: T) => boolean): Promise<T> {
+    for (let i = 0; i < 100; i++) {
+      const v = await read();
+      if (ok(v)) return v;
+      await new Promise((r) => setTimeout(r, 20));
+    }
+    return read();
+  }
+
+  it("records the most players online at once, ignoring a reconnect of the same user", async () => {
+    await initRoom();
+    // A new room's rollup starts at zero (NULL is kept for older rooms).
+    expect(await roomRow()).toMatchObject({ peak_online: 0, player_inputs: 0 });
+
+    const p1 = await connect("?userId=p1&userName=Alice");
+    await p1.next("state.member");
+    const p2 = await connect("?userId=p2&userName=Bob");
+    await p2.next("state.member");
+    // Same user from a second device: still two players online.
+    const p1again = await connect("?userId=p1&userName=Alice");
+    await p1again.next("state.member");
+
+    expect((await roomRow()).peak_online).toBe(2);
+  });
+
+  it("adds each message flush's player inputs and activity span to the room", async () => {
+    await initRoom();
+    const p1 = await connect("?userId=p1&userName=Alice");
+    await p1.next("state.member");
+
+    // The log flushes to D1 every 100 frames.
+    for (let i = 0; i < 100; i++) p1.send({ type: "msg", payload: { event: "tap", value: i } });
+
+    const row = await until(roomRow, (r) => r.player_inputs === 100);
+    expect(row.player_inputs).toBe(100);
+    expect(row.first_activity_at).toBeTypeOf("number");
+    expect(row.last_activity_at!).toBeGreaterThanOrEqual(row.first_activity_at!);
   });
 });

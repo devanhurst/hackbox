@@ -48,6 +48,29 @@ describe("resolveWindow", () => {
   });
 });
 
+describe("resolveWindow: weeks and all time", () => {
+  it("starts weekly buckets on local Monday midnight", () => {
+    const w = resolveWindow("90d", "week", 0, NOW);
+    expect(w.size).toBe(7 * DAY);
+    // 2026-12-21 is a Monday: the bucket holding NOW ends there.
+    expect(w.end).toBe(Date.UTC(2026, 11, 21));
+    expect(new Date(w.start).getUTCDay()).toBe(1);
+    const local = resolveWindow("90d", "week", 300, NOW);
+    expect(local.end).toBe(Date.UTC(2026, 11, 21, 5));
+  });
+
+  it("spans all time from the first room, weekly when daily would be too many bars", () => {
+    // A Sunday late in the day: the worst case for a start counted back from now.
+    const first = Date.UTC(2024, 8, 1, 23);
+    const w = resolveWindow("all", undefined, 0, NOW, first);
+    expect(w.granularity).toBe("week");
+    expect(w.start).toBeLessThanOrEqual(first);
+    expect(w.start).toBeGreaterThan(first - 7 * DAY);
+    expect(resolveWindow("all", "day", 0, NOW, first).granularity).toBe("week");
+    expect(resolveWindow("7d", "week", 0, NOW).granularity).toBe("day");
+  });
+});
+
 describe("denseSeries", () => {
   it("places SQL bucket keys into a zero-filled series, ignoring out-of-window keys", () => {
     const w = resolveWindow("7d", "day", 0, NOW);
@@ -108,20 +131,34 @@ describe("summarizeStats", () => {
       twitch_required: 0,
       b,
       players,
+      player_inputs: null,
+      first_activity_at: null,
+      last_activity_at: null,
+      peak_online: null,
       ...over,
     }) satisfies RoomStatRow;
 
   const stats = summarizeStats(w, NOW, {
     rooms: [
-      room("a", 0),
-      room("b", 1),
-      room("c", 4, firstKey + 1, { ended_at: 1, end_reason: "expired" }),
-      room("d", 2, firstKey + 1),
-    ],
-    activity: [
-      { room_id: "c", frames: 50, player_msgs: 30, first_ts: 1000, last_ts: 61_000 },
-      { room_id: "d", frames: 10, player_msgs: 5, first_ts: 0, last_ts: 21_000 },
-      { room_id: "b", frames: 3, player_msgs: 0, first_ts: 0, last_ts: 5 },
+      room("a", 0, firstKey, { player_inputs: 0 }),
+      // Host frames only: joined but never played.
+      room("b", 1, firstKey, { player_inputs: 0, first_activity_at: 0, last_activity_at: 5 }),
+      room("c", 4, firstKey + 1, {
+        ended_at: 1,
+        end_reason: "expired",
+        player_inputs: 30,
+        first_activity_at: 1000,
+        last_activity_at: 61_000,
+        peak_online: 4,
+      }),
+      room("d", 2, firstKey + 1, {
+        player_inputs: 5,
+        first_activity_at: 0,
+        last_activity_at: 21_000,
+        peak_online: 2,
+      }),
+      // From before the rollup: players joined, activity unknown.
+      room("e", 3, firstKey + 2),
     ],
     joins: [{ b: firstKey, n: 3, d: 2 }],
     messages: [
@@ -134,15 +171,18 @@ describe("summarizeStats", () => {
 
   it("totals rooms by how many players joined", () => {
     expect(stats.totals).toMatchObject({
-      roomsCreated: 4,
-      roomsWithPlayers: 3,
-      roomsMultiplayer: 2,
+      roomsCreated: 5,
+      roomsWithPlayers: 4,
+      roomsMultiplayer: 3,
       roomsWithPlayerActivity: 2, // b only has host frames
+      roomsActivityUnknown: 1, // e predates the rollup
       playerJoins: 7,
       uniquePlayers: 6,
       playerMessages: 35,
-      medianPlayersPerActiveRoom: 2,
+      roomInputs: 35,
+      medianPlayersPerActiveRoom: 2.5,
       medianActivitySpanMs: 40_500,
+      medianPeakOnline: 3,
       openRooms: 9,
     });
   });
@@ -155,14 +195,16 @@ describe("summarizeStats", () => {
   });
 
   it("ranks the biggest rooms and counts end reasons", () => {
-    expect(stats.topRooms.map((r) => r.id)).toEqual(["c", "d", "b"]);
+    expect(stats.topRooms.map((r) => r.id)).toEqual(["c", "e", "d", "b"]);
     expect(stats.topRooms[0]).toMatchObject({
       players: 4,
       playerMessages: 30,
       activitySpanMs: 60_000,
+      peakOnline: 4,
     });
+    expect(stats.topRooms[1]).toMatchObject({ playerMessages: 0, activitySpanMs: null });
     expect(stats.endReasons).toEqual([
-      { reason: "open", rooms: 3 },
+      { reason: "open", rooms: 4 },
       { reason: "expired", rooms: 1 },
     ]);
   });
@@ -172,7 +214,6 @@ describe("summarizeStats", () => {
     const long = resolveWindow("365d", "day", 0, NOW);
     const s = summarizeStats(long, NOW, {
       rooms: [],
-      activity: [],
       joins: [],
       messages: [],
       joinTotals: { n: 0, d: 0 },

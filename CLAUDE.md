@@ -102,7 +102,10 @@ storage). Responsibilities:
   token validation 401s. Tests blank it via `relay/vitest.config.ts` to stay
   offline.
 - **D1 history writes** (best-effort): a `rooms` row on creation, `ended_at` on
-  expiry, a `members` row on each user's first join.
+  expiry, a `members` row on each user's first join, and the room's durable
+  rollup (`player_inputs`, `first_/last_activity_at` on each message-log flush
+  in `relay/src/messageLog.ts`; `peak_online` on each new high of players
+  online at once, also kept in DO storage as `peak`).
 
 Other files: `relay/src/index.ts` (Worker entry — routes `/r/<code>` and
 `/admin/room/<code>` by hand via `getServerByName`), `relay/src/roomState.ts`
@@ -172,7 +175,10 @@ routes live in `admin/server/api/*`:
   created per hour/day split by players who joined (none / 1 / 2+), rooms in
   play, player inputs and joins per bucket, a players-per-room histogram, end
   reasons, the biggest rooms. Buckets fall on the viewer's local boundaries
-  (the client sends `getTimezoneOffset()`); hourly is capped at 7 days.
+  (the client sends `getTimezoneOffset()`); hourly is capped at 7 days, daily
+  at 400, and weekly buckets (from 30 days up to "all time") start on Monday.
+  Per-room activity comes from the `rooms` rollup columns, so it isn't bound
+  by message retention.
 - `rooms.get.ts` — the room **listing** (D1, newest first, 50 per page with a
   `before`/`beforeId` cursor), filterable by status, code, players
   (`with`/`multi`/`empty`) and a `from`/`to` created-at window (the overview's
@@ -192,9 +198,10 @@ players, events, activity log). Charts are a dependency-free SVG
 
 Data sources: **D1** (`DB` binding) for the durable listing and all history
 stats, the **relay** (`RELAY` service binding) for live presence and the live
-tail of the activity log (`/admin/room/<code>`). Message-based numbers only
-cover the relay's 90-day message retention; rooms and members are kept
-forever. Shared helpers in `admin/server/utils/`. `nitro-cloudflare-dev` wires
+tail of the activity log (`/admin/room/<code>`). Message-based numbers
+(per-bucket inputs, a room's activity log and summary) only cover the relay's
+90-day message retention; rooms, members and each room's rollup are kept
+forever (the room page falls back to the rollup once its log has expired). Shared helpers in `admin/server/utils/`. `nitro-cloudflare-dev` wires
 the `DB` and `RELAY` bindings into `nuxt dev`.
 
 ### SDK (`sdk/`) — the JavaScript host library
@@ -251,8 +258,15 @@ A single D1 database, `hackbox`, holding **permanent room + member history only*
 - `rooms` — one row per room **instance**. Codes are recycled, so `id` (a UUID)
   is the primary key, **not** `code`. Rows are never deleted; a room's end is
   recorded via `ended_at` + `end_reason` (`expired` | `closed` | `migrated`).
+  Each row also carries a nullable activity rollup (`player_inputs`,
+  `first_activity_at`, `last_activity_at`, `peak_online`; NULL = unknown, for
+  rooms from before it existed) — the long-term "was it played" record.
 - `members` — one row per (room instance, user) on first join (reconnects don't
   add rows); references `rooms.id` via `room_id`.
+- `messages` — the relay's batched activity log, purged after 90 days.
+
+Changes to existing tables go in `db/migrations/` (numbered, applied once by
+hand; `schema.sql` is the full current shape for a fresh database).
 
 Written by the **relay**, read by the **admin** — both bind `DB` in their
 `wrangler.toml`. See `db/README.md` for the full rationale. D1 caps **100 bound
@@ -372,7 +386,7 @@ tests execute *inside* `workerd` (config: each Worker's `vitest.config.ts`);
   **wire-protocol contract** end-to-end over a real WebSocket against the `Room`
   DO (`relay/test/protocol.test.ts`: handshake rejection + terminal close codes,
   the `state.host` roster, full-replacement `member.update`, the replay cache,
-  one-connection-per-user eviction). Since the protocol is a hard public contract
+  one-connection-per-user eviction, and the D1 room rollup). Since the protocol is a hard public contract
   with third-party hosts, **add a protocol test when you touch routing or the
   envelope shape.** Gotcha: isolated storage rolls back DO *storage* between
   tests, but the in-memory `Room` singleton keeps its cached `settings`, so the

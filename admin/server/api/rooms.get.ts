@@ -97,8 +97,11 @@ export default defineEventHandler(async (event) => {
         // The DO can know a member whose D1 join row hasn't landed (best-effort write).
         memberCount: Math.max(c.members, presence.members.length),
         onlineCount: presence.onlineCount,
-        playerMessages: c.playerMessages,
-        lastActivityAt: c.lastActivityAt,
+        // The message log is purged after 90 days; the room's own rollup is
+        // kept forever, but trails a live room by up to one flush. Take whichever
+        // knows more.
+        playerMessages: Math.max(c.playerMessages, room.playerInputs ?? 0),
+        lastActivityAt: Math.max(c.lastActivityAt ?? 0, room.lastActivityAt ?? 0) || null,
       };
     }),
   );

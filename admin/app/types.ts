@@ -24,14 +24,18 @@ export interface AdminRoom {
   createdAt: number;
   endedAt: number | null;
   endReason: string | null;
+  // Durable activity rollup on the room row; null = unknown (older rooms).
+  playerInputs: number | null;
+  firstActivityAt: number | null;
+  lastActivityAt: number | null;
+  peakOnline: number | null;
   live: boolean;
   hasHost: boolean;
   expiresAt: number | null;
   memberCount: number;
   onlineCount: number;
-  // Listing only: player→host frames in D1 and the newest frame's timestamp.
+  // Listing only: player→host frames (log or rollup, whichever is higher).
   playerMessages?: number;
-  lastActivityAt?: number | null;
   members?: AdminMember[];
 }
 
@@ -94,8 +98,8 @@ export interface RoomSummary {
   error?: string;
 }
 
-export type RangeKey = "24h" | "7d" | "30d" | "90d" | "365d";
-export type Granularity = "hour" | "day";
+export type RangeKey = "24h" | "7d" | "30d" | "90d" | "365d" | "all";
+export type Granularity = "hour" | "day" | "week";
 
 export interface StatsResponse {
   window: {
@@ -113,11 +117,14 @@ export interface StatsResponse {
     roomsWithPlayers: number;
     roomsMultiplayer: number;
     roomsWithPlayerActivity: number;
+    roomsActivityUnknown: number;
     playerJoins: number;
     uniquePlayers: number;
     playerMessages: number;
+    roomInputs: number;
     medianPlayersPerActiveRoom: number | null;
     medianActivitySpanMs: number | null;
+    medianPeakOnline: number | null;
     openRooms: number;
   };
   buckets: number[];
@@ -140,6 +147,7 @@ export interface StatsResponse {
     players: number;
     playerMessages: number;
     activitySpanMs: number | null;
+    peakOnline: number | null;
   }[];
   error?: string;
 }

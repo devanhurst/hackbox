@@ -94,6 +94,34 @@ describe("mapRow", () => {
       createdAt: 1000,
       endedAt: null,
       endReason: null,
+      playerInputs: null,
+      firstActivityAt: null,
+      lastActivityAt: null,
+      peakOnline: null,
+    });
+  });
+
+  it("carries the activity rollup through", () => {
+    const row: RoomRow = {
+      id: "id-2",
+      code: "BCDG",
+      host_id: "h",
+      twitch_required: 0,
+      persistent: 0,
+      closed: 0,
+      created_at: 1,
+      ended_at: 9,
+      end_reason: "expired",
+      player_inputs: 12,
+      first_activity_at: 2,
+      last_activity_at: 8,
+      peak_online: 4,
+    };
+    expect(mapRow(row)).toMatchObject({
+      playerInputs: 12,
+      firstActivityAt: 2,
+      lastActivityAt: 8,
+      peakOnline: 4,
     });
   });
 });

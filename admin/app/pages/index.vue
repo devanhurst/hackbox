@@ -21,6 +21,7 @@ const rangeItems = [
   { label: "Last 30 days", value: "30d" },
   { label: "Last 90 days", value: "90d" },
   { label: "Last 365 days", value: "365d" },
+  { label: "All time", value: "all" },
 ];
 const RANGE_KEYS = rangeItems.map((r) => r.value);
 
@@ -28,21 +29,37 @@ const RANGE_KEYS = rangeItems.map((r) => r.value);
 const range = ref<RangeKey>(
   RANGE_KEYS.includes(route.query.range as string) ? (route.query.range as RangeKey) : "7d",
 );
+// What each range allows (mirrors resolveWindow on the server): hourly up to
+// a week, daily up to ~13 months (the server falls back to weekly past that),
+// weekly from a month.
+const ALLOWED: Record<RangeKey, Granularity[]> = {
+  "24h": ["hour", "day"],
+  "7d": ["hour", "day"],
+  "30d": ["day", "week"],
+  "90d": ["day", "week"],
+  "365d": ["day", "week"],
+  all: ["day", "week"],
+};
+const DEFAULT_BY: Record<RangeKey, Granularity> = {
+  "24h": "hour",
+  "7d": "day",
+  "30d": "day",
+  "90d": "day",
+  "365d": "week",
+  all: "week",
+};
 const granularity = ref<Granularity>(
-  route.query.by === "hour" || route.query.by === "day"
-    ? route.query.by
-    : range.value === "24h"
-      ? "hour"
-      : "day",
+  ALLOWED[range.value].includes(route.query.by as Granularity)
+    ? (route.query.by as Granularity)
+    : DEFAULT_BY[range.value],
 );
-const hourlyAllowed = computed(() => range.value === "24h" || range.value === "7d");
 watch(range, (r) => {
-  if (r === "24h") granularity.value = "hour";
-  else if (!hourlyAllowed.value) granularity.value = "day";
+  if (!ALLOWED[r].includes(granularity.value)) granularity.value = DEFAULT_BY[r];
 });
 const granularityItems = computed(() => [
-  { label: "Hourly", value: "hour", disabled: !hourlyAllowed.value },
-  { label: "Daily", value: "day" },
+  { label: "Hourly", value: "hour", disabled: !ALLOWED[range.value].includes("hour") },
+  { label: "Daily", value: "day", disabled: !ALLOWED[range.value].includes("day") },
+  { label: "Weekly", value: "week", disabled: !ALLOWED[range.value].includes("week") },
 ]);
 watch([range, granularity], ([r, g]) => {
   router.replace({ query: { ...(r === "7d" ? {} : { range: r }), by: g } });
@@ -53,22 +70,33 @@ const { data, refresh, status } = await useFetch<StatsResponse>(apiUrl("stats"),
   server: false,
 });
 const stats = computed(() => (data.value && !data.value.error ? data.value : null));
+// The server can fall back (e.g. "all time" spanning under a month is daily),
+// so the select shows the granularity it actually used.
+const shownGranularity = computed({
+  get: () => stats.value?.window.granularity ?? granularity.value,
+  set: (g: Granularity) => (granularity.value = g),
+});
 const loading = computed(() => status.value === "pending");
 
 const size = computed(() => stats.value?.window.size ?? 3_600_000);
 const isHourly = computed(() => size.value < 86_400_000);
+const isWeekly = computed(() => size.value > 86_400_000);
 const labels = computed(() =>
   (stats.value?.buckets ?? []).map((t) =>
     isHourly.value
       ? `${fmtBucket(t, size.value)} – ${fmtBucket(t + size.value, size.value, false)}`
-      : fmtBucket(t, size.value),
+      : isWeekly.value
+        ? `Week of ${new Date(t).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" })}`
+        : fmtBucket(t, size.value),
   ),
 );
 const axisLabels = computed(() =>
   (stats.value?.buckets ?? []).map((t) =>
     isHourly.value && range.value === "24h"
       ? fmtBucket(t, size.value, false)
-      : fmtBucket(t, 86_400_000),
+      : isWeekly.value && stats.value!.window.end - stats.value!.window.start > 200 * 86_400_000
+        ? new Date(t).toLocaleDateString(undefined, { year: "2-digit", month: "short" })
+        : fmtBucket(t, 86_400_000),
   ),
 );
 
@@ -102,18 +130,27 @@ const tiles = computed(() => {
     {
       label: "Rooms played",
       value: fmtNumber(x.roomsWithPlayerActivity),
-      hint: "a player sent input in range",
+      hint: x.roomsActivityUnknown
+        ? `a player sent input · ${fmtNumber(x.roomsActivityUnknown)} older rooms unknown`
+        : "a player sent input",
     },
     {
       label: "Unique players",
       value: fmtNumber(x.uniquePlayers),
       hint: `${fmtNumber(x.playerJoins)} room joins`,
     },
-    { label: "Player inputs", value: fmtNumber(x.playerMessages), hint: "msg + change frames" },
+    {
+      label: "Player inputs",
+      value: fmtNumber(x.roomInputs),
+      hint: "msg + change frames, in these rooms",
+    },
     {
       label: "Players per room",
       value: x.medianPlayersPerActiveRoom == null ? "—" : String(x.medianPlayersPerActiveRoom),
-      hint: "median, rooms with players",
+      hint:
+        x.medianPeakOnline == null
+          ? "median, rooms with players"
+          : `median · ${x.medianPeakOnline} online at peak`,
     },
     {
       label: "Session length",
@@ -153,7 +190,7 @@ const retentionNote = computed(() => {
       <h2 class="text-sm font-semibold uppercase tracking-wide text-primary-400">Overview</h2>
       <div class="flex flex-wrap items-center gap-2">
         <USelect v-model="range" :items="rangeItems" class="w-40" />
-        <USelect v-model="granularity" :items="granularityItems" class="w-28" />
+        <USelect v-model="shownGranularity" :items="granularityItems" class="w-28" />
         <UButton
           color="neutral"
           variant="subtle"
@@ -280,6 +317,7 @@ const retentionNote = computed(() => {
                 <th class="py-1 text-left font-medium">Room</th>
                 <th class="py-1 text-left font-medium">Created</th>
                 <th class="py-1 text-right font-medium">Players</th>
+                <th class="py-1 text-right font-medium">Peak</th>
                 <th class="py-1 text-right font-medium">Inputs</th>
                 <th class="py-1 text-right font-medium">Session</th>
               </tr>
@@ -296,6 +334,7 @@ const retentionNote = computed(() => {
                 </td>
                 <td class="py-1.5 text-muted">{{ fmt(r.createdAt) }}</td>
                 <td class="py-1.5 text-right">{{ r.players }}</td>
+                <td class="py-1.5 text-right text-muted">{{ fmtNumber(r.peakOnline) }}</td>
                 <td class="py-1.5 text-right">{{ fmtNumber(r.playerMessages) }}</td>
                 <td class="py-1.5 text-right text-muted">{{ fmtDuration(r.activitySpanMs) }}</td>
               </tr>
