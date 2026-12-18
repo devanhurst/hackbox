@@ -17,6 +17,11 @@ export function createAppRouter(history: RouterHistory) {
         component: () => import("../views/PlayerView.vue"),
       },
       {
+        path: "/terms",
+        name: "terms",
+        component: () => import("../views/TermsView.vue"),
+      },
+      {
         path: "/twitch-auth-callback",
         name: "twitch-auth-callback",
         component: () => {},
