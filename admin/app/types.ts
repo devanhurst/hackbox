@@ -151,3 +151,24 @@ export interface StatsResponse {
   }[];
   error?: string;
 }
+
+// GET /api/metrics — Analytics Engine usage counters (server/utils/metrics.ts).
+export interface MetricsResponse {
+  available: boolean;
+  reason?: string;
+  window?: { size: number; offset: number; start: number; end: number };
+  buckets?: number[];
+  series?: {
+    roomsCreated: number[];
+    roomsCreatedTwitch: number[];
+    playersJoined: number[];
+    playersJoinedTwitch: number[];
+    playerInputs: number[];
+  };
+  totals?: {
+    roomsCreated: number;
+    playersJoined: number;
+    playerInputs: number;
+    roomsEnded: number;
+  };
+}

@@ -34,13 +34,17 @@ export default defineNuxtConfig({
 
   // Deploy as a Cloudflare Worker (Nitro module output) so the D1 (`DB`) and relay
   // (`RELAY`) bindings declared in wrangler.toml are reachable from server routes
-  // via `event.context.cloudflare.env`. `nitro-cloudflare-dev` wires those same
-  // bindings into `nuxt dev`.
+  // via `event.context.cloudflare.env`. `nitro-cloudflare-dev` wires the same
+  // DB and RELAY into `nuxt dev`, from wrangler.dev.toml (no remote-only
+  // Analytics SQL binding, so dev needs no Cloudflare login).
   nitro: {
     preset: "cloudflare_module",
     cloudflare: {
       deployConfig: true,
       nodeCompat: true,
+    },
+    cloudflareDev: {
+      configPath: "./wrangler.dev.toml",
     },
   },
 });

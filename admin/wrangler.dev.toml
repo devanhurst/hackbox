@@ -1,0 +1,18 @@
+# Bindings for `nuxt dev` only (nitro-cloudflare-dev, see nuxt.config.ts). It
+# mirrors wrangler.toml minus the [analytics] binding: Analytics SQL has no
+# local simulation, so wrangler would open a remote session for it, and with
+# no Cloudflare login that drops every binding. Without it the overview just
+# says the usage counters are unavailable. Keep DB and RELAY in step with
+# wrangler.toml.
+name = "hackbox-admin"
+compatibility_date = "2026-04-09"
+compatibility_flags = ["nodejs_compat", "no_nodejs_compat_v2"]
+
+[[services]]
+binding = "RELAY"
+service = "hackbox-relay"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "hackbox"
+database_id = "a49f51a3-4b43-4f2c-8dc5-2220d9f58df9"

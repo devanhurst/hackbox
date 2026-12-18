@@ -1,5 +1,6 @@
 import { Server, type Connection, type ConnectionContext } from "partyserver";
 import { MessageLog, clampPayload } from "./messageLog";
+import { recordMetric } from "./metrics";
 import { defaultMemberState, sanitizeState, stripNullBytes, type MemberState } from "./roomState";
 import { authenticateWithTwitch, type TwitchMetadata } from "./twitch";
 
@@ -71,6 +72,8 @@ function corsHeaders(extra: Record<string, string> = {}): Record<string, string>
 interface Env {
   TWITCH_CLIENT_ID?: string;
   DB: D1Database;
+  // Usage counters (metrics.ts). Production only: Previews and tests leave it out.
+  METRICS?: AnalyticsEngineDataset;
 }
 
 export class Room extends Server<Env> {
@@ -96,7 +99,17 @@ export class Room extends Server<Env> {
       this.members.set(record.userId, record);
     }
 
-    this.log = new MessageLog(this.ctx, this.env.DB, this.name, () => this.settings?.id ?? null);
+    this.log = new MessageLog(
+      this.ctx,
+      this.env.DB,
+      this.name,
+      () => this.settings?.id ?? null,
+      (playerInputs) => {
+        if (playerInputs > 0) {
+          recordMetric(this.env.METRICS, { event: "player_inputs", count: playerInputs });
+        }
+      },
+    );
     await this.log.init();
     this.peakOnline = (await this.ctx.storage.get<number>("peak")) ?? 0;
 
@@ -504,6 +517,10 @@ export class Room extends Server<Env> {
   // Best-effort: a failed write just means the room isn't recorded; it doesn't
   // break the room.
   private async recordRoomCreated(s: RoomSettings) {
+    recordMetric(this.env.METRICS, {
+      event: "room_created",
+      dimension: s.twitchRequired ? "twitch" : "",
+    });
     try {
       await this.env.DB.prepare(
         `INSERT INTO rooms (id, code, host_id, twitch_required, persistent, closed, created_at)
@@ -594,6 +611,10 @@ export class Room extends Server<Env> {
   private async recordMemberJoined(record: MemberRecord) {
     const settings = this.settings;
     if (!settings) return;
+    recordMetric(this.env.METRICS, {
+      event: "player_joined",
+      dimension: record.metadata?.twitch ? "twitch" : "",
+    });
     try {
       await this.env.DB.prepare(
         `INSERT INTO members (id, room_id, room_code, user_id, user_name, created_at, metadata)
@@ -639,6 +660,11 @@ export class Room extends Server<Env> {
   private async recordRoomEnded(reason: string) {
     const id = this.settings?.id;
     if (!id) return;
+    recordMetric(this.env.METRICS, {
+      event: "room_ended",
+      dimension: reason,
+      measure: this.peakOnline,
+    });
     try {
       await this.env.DB.prepare(
         `UPDATE rooms SET ended_at = ?, end_reason = ? WHERE id = ? AND ended_at IS NULL`,

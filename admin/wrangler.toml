@@ -47,6 +47,12 @@ binding = "DB"
 database_name = "hackbox"
 database_id = "a49f51a3-4b43-4f2c-8dc5-2220d9f58df9"
 
+# Analytics SQL: reads the relay's Analytics Engine usage counters
+# (hackbox_metrics, see relay/wrangler.toml) for the overview, without an API
+# token (server/utils/metrics.ts). Production only: Previews leave it out.
+[analytics]
+binding = "ANALYTICS_SQL"
+
 # Worker Previews inherit no vars or bindings, so each is restated; they share
 # the production database. There is no RELAY service binding: a Preview's
 # service bindings reach the production relay, so an admin Preview calls its

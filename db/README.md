@@ -11,8 +11,8 @@ history in D1).
   `messages` or `members` row 30 days after it was written (so a persistent
   room that stays open still ages out). Nothing is kept longer. The client's
   Terms of Service state this window, so change both together. Long-term
-  metrics (rooms created, players joined) are meant for a separate counters
-  system, not this database.
+  metrics (rooms created, players joined) are anonymous counters in Workers
+  Analytics Engine (`relay/src/metrics.ts`), not this database.
 
 - **Schema:** [`schema.sql`](./schema.sql) — `rooms`, `members`, and the
   relay's batched `messages` log.
