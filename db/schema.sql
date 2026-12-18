@@ -47,9 +47,7 @@ CREATE TABLE IF NOT EXISTS members (
 
 CREATE INDEX IF NOT EXISTS idx_members_room_id ON members (room_id);
 CREATE INDEX IF NOT EXISTS idx_members_user_id ON members (user_id);
--- The retention cron and the overview's join stats scan by time.
-CREATE INDEX IF NOT EXISTS idx_members_created_at ON members (created_at);
--- Join counts over time (the admin overview).
+-- Join counts over time (the admin overview) and the retention cron.
 CREATE INDEX IF NOT EXISTS idx_members_created_at ON members (created_at);
 
 -- The relay batches frames into this table — rather than a write per frame — so
