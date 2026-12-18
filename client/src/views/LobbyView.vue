@@ -240,6 +240,8 @@ const state = reactive({
   display: flex;
   justify-content: center;
   font-family: "Fredoka One", "Helvetica", "sans-serif";
+  /* Fredoka One has a single weight; bold would be synthesized and look clunky. */
+  font-weight: normal;
 }
 
 .lobby-nav--right {
